@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../domain/repositories/auth_repository.dart';
+import '../models/delete_account/delete_account_response.dart';
 import '../models/login/login_error_response.dart';
 import '../models/login/login_request.dart';
 import '../models/login/login_response.dart';
@@ -154,6 +155,19 @@ class AuthRepositoryImpl implements AuthRepository {
       return ResetPasswordFailure(
         ResetPasswordErrorResponse(message: e.toString()),
       );
+    }
+  }
+
+  @override
+  Future<DeleteAccountResponse> deleteAccount() async {
+    try {
+      await api.deleteAccount();
+      await LocalStorage.clearAllTokens();
+      return DeleteAccountSuccess();
+    } on DioException catch (e) {
+      return DeleteAccountFailure(_getServerErrorMessage(e));
+    } catch (e) {
+      return DeleteAccountFailure(e.toString());
     }
   }
 }

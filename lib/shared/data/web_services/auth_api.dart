@@ -38,4 +38,7 @@ abstract class AuthApi {
 
   @POST("logout/")
   Future<void> logout();
+
+  @DELETE("https://skill-swaapp.vercel.app/user/delete")
+  Future<void> deleteAccount();
 }
