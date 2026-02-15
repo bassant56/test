@@ -1,8 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import 'package:skill_swap/mobile/presentation/select_skills/select_track.dart';
+import '../../../../shared/bloc/activation_bloc/activation_bloc.dart';
+import '../../../../shared/bloc/activation_bloc/activation_event.dart';
+import '../../../../shared/bloc/activation_bloc/activation_state.dart';
+import '../../../../shared/dependency_injection/injection.dart';
 import '../widgets/custom_auth.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
@@ -17,7 +22,7 @@ class EmailVerificationScreen extends StatefulWidget {
 
 class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   bool isResend = false;
-  int secondsRemaining = 40;
+  int secondsRemaining = 900; // 15 minutes
   Timer? timer;
 
   final int numberOfFields = 4; // 4-digit code
@@ -73,107 +78,142 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: horizontalPadding,
-                    vertical: verticalPadding,
-                  ),
-                  child: CustomAuth(
-                    title: 'Verify Your Email',
-                    subTitle:
-                        'Enter the $numberOfFields-digit code sent to ${widget.email}.',
-                    childWidget: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List.generate(
-                        numberOfFields,
-                        (index) => Container(
-                          width: fieldWidth,
-                          height: fieldHeight,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFE6E7FF)),
-                          ),
-                          child: TextField(
-                            focusNode: focusNodes[index],
-                            textAlign: TextAlign.center,
-                            maxLength: 1,
-                            keyboardType: TextInputType.number,
-                            style: TextStyle(
-                              fontSize: fontSize,
-                              color: Colors.black,
+      body: BlocProvider(
+        create: (context) => sl<ActivationBloc>(),
+        child: BlocConsumer<ActivationBloc, ActivationState>(
+          listener: (context, state) {
+            if (state is ActivationSuccess) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: Colors.green),
+              );
+              if (state.message == "Account verified successfully") {
+                goNextPage();
+              }
+            } else if (state is ActivationFailure) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                    content: Text(state.error), backgroundColor: Colors.red),
+              );
+            }
+          },
+          builder: (context, state) {
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
+                    child: IntrinsicHeight(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: horizontalPadding,
+                          vertical: verticalPadding,
+                        ),
+                        child: CustomAuth(
+                          title: 'Verify Your Email',
+                          subTitle:
+                              'Enter the $numberOfFields-digit code sent to ${widget.email}.',
+                          childWidget: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: List.generate(
+                              numberOfFields,
+                              (index) => Container(
+                                width: fieldWidth,
+                                height: fieldHeight,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Colors.transparent,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: const Color(0xFFE6E7FF)),
+                                ),
+                                child: TextField(
+                                  focusNode: focusNodes[index],
+                                  textAlign: TextAlign.center,
+                                  maxLength: 1,
+                                  keyboardType: TextInputType.number,
+                                  style: TextStyle(
+                                    fontSize: fontSize,
+                                    color: Colors.black,
+                                  ),
+                                  decoration: const InputDecoration(
+                                    counterText: "",
+                                    border: InputBorder.none,
+                                  ),
+                                  onChanged: (value) {
+                                    if (value.isNotEmpty) {
+                                      codeDigits[index] = value;
+                                      if (index < numberOfFields - 1) {
+                                        FocusScope.of(context).requestFocus(
+                                            focusNodes[index + 1]);
+                                      } else {
+                                        FocusScope.of(context).unfocus();
+                                      }
+                                    } else {
+                                      codeDigits[index] = "";
+                                      if (index > 0) {
+                                        FocusScope.of(context).requestFocus(
+                                            focusNodes[index - 1]);
+                                      }
+                                    }
+                                  },
+                                ),
+                              ),
                             ),
-                            decoration: const InputDecoration(
-                              counterText: "",
-                              border: InputBorder.none,
-                            ),
-                            onChanged: (value) {
-                              if (value.isNotEmpty) {
-                                codeDigits[index] = value;
-                                if (index < numberOfFields - 1) {
-                                  FocusScope.of(context)
-                                      .requestFocus(focusNodes[index + 1]);
-                                } else {
-                                  FocusScope.of(context).unfocus();
-                                }
-                              } else {
-                                codeDigits[index] = "";
-                                if (index > 0) {
-                                  FocusScope.of(context)
-                                      .requestFocus(focusNodes[index - 1]);
-                                }
-                              }
-                            },
                           ),
+                          buttonText: state is ActivationLoading
+                              ? 'Verifying...'
+                              : 'Verify',
+                          onPressed: () {
+                            if (codeDigits.any((element) => element.isEmpty)) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                      "Please enter all $numberOfFields digits"),
+                                ),
+                              );
+                              return;
+                            }
+
+                            final code = codeDigits.join();
+                            context
+                                .read<ActivationBloc>()
+                                .add(VerifyActivation(code));
+                          },
+                          bottomText: isResend
+                              ? "Didn't receive the code? "
+                              : "Resend code in ${secondsRemaining ~/ 60}:${(secondsRemaining % 60).toString().padLeft(2, '0')}",
+                          bottomActionText: isResend ? 'Resend' : '',
+                          onBottomTap: isResend
+                              ? () {
+                                  context
+                                      .read<ActivationBloc>()
+                                      .add(ResendActivation(widget.email));
+                                  setState(() {
+                                    isResend = false;
+                                    secondsRemaining =
+                                        900; // reset to 15 minutes
+                                    codeDigits =
+                                        List.filled(numberOfFields, "");
+                                    for (var node in focusNodes) {
+                                      node.unfocus();
+                                    }
+                                  });
+                                  startTimer();
+                                }
+                              : () {},
                         ),
                       ),
                     ),
-                    buttonText: 'Verify',
-                    onPressed: () {
-                      if (codeDigits.any((element) => element.isEmpty)) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content:
-                                Text("Please enter all $numberOfFields digits"),
-                          ),
-                        );
-                        return;
-                      }
-
-                      final code = codeDigits.join();
-                      goNextPage();
-                    },
-                    bottomText: isResend
-                        ? "Didn't receive the code? "
-                        : "Resend code in 00:${secondsRemaining.toString().padLeft(2, '0')}",
-                    bottomActionText: isResend ? 'Resend' : '',
-                    onBottomTap: isResend
-                        ? () {
-                            setState(() {
-                              isResend = false;
-                              secondsRemaining = 40;
-                              codeDigits = List.filled(numberOfFields, "");
-                              for (var node in focusNodes) {
-                                node.unfocus();
-                              }
-                            });
-                            startTimer();
-                          }
-                        : () {},
                   ),
-                ),
-              ),
-            ),
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

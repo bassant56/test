@@ -55,7 +55,8 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<RegisterResponse> register(RegisterRequest request) async {
     try {
       final response = await api.register(request);
-      if (response.message == "User Registered Successfully. Please check you email for activation code") {
+      if (response.message ==
+          "User Registered Successfully. Please check you email for activation code") {
         return RegisterSuccess(response);
       }
       return RegisterFailure(RegisterErrorResponse(message: response.message));
@@ -168,6 +169,28 @@ class AuthRepositoryImpl implements AuthRepository {
       return DeleteAccountFailure(_getServerErrorMessage(e));
     } catch (e) {
       return DeleteAccountFailure(e.toString());
+    }
+  }
+
+  @override
+  Future<void> verifyActivation(String code) async {
+    try {
+      await api.verifyActivation({'activation_code': code});
+    } on DioException catch (e) {
+      throw _getServerErrorMessage(e);
+    } catch (e) {
+      throw e.toString();
+    }
+  }
+
+  @override
+  Future<void> resendActivation(String email) async {
+    try {
+      await api.resendActivation({'email': email});
+    } on DioException catch (e) {
+      throw _getServerErrorMessage(e);
+    } catch (e) {
+      throw e.toString();
     }
   }
 }

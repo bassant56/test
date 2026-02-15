@@ -24,4 +24,8 @@ abstract class AuthRepository {
   Future<void> logout();
 
   Future<DeleteAccountResponse> deleteAccount();
+
+  Future<void> verifyActivation(String code);
+
+  Future<void> resendActivation(String email);
 }

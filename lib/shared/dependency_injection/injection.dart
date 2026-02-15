@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
 import '../bloc/delete_account_bloc/delete_account_bloc.dart';
+import '../bloc/activation_bloc/activation_bloc.dart';
 import '../bloc/login_bloc/login_bloc.dart';
 import '../bloc/mentor_filter_bloc/mentor_filter_bloc.dart';
 import '../bloc/register_bloc/register_bloc.dart';
@@ -49,4 +50,7 @@ Future<void> initDependencies() async {
       () => DeleteAccountBloc(sl<AuthRepository>()));
 
   sl.registerFactory<MentorFilterBloc>(() => MentorFilterBloc(AppData.mentors));
+
+  sl.registerFactory<ActivationBloc>(
+      () => ActivationBloc(sl<AuthRepository>()));
 }

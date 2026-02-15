@@ -36,6 +36,12 @@ abstract class AuthApi {
     @Body() ResetPasswordRequest body,
   );
 
+  @POST("activation/verify")
+  Future<dynamic> verifyActivation(@Body() Map<String, dynamic> body);
+
+  @POST("activation/resend")
+  Future<dynamic> resendActivation(@Body() Map<String, dynamic> body);
+
   @POST("logout/")
   Future<void> logout();
 
