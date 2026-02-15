@@ -20,8 +20,26 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   int secondsRemaining = 40;
   Timer? timer;
 
-  List<String> codeDigits = List.filled(4, "");
-  List<FocusNode> focusNodes = List.generate(4, (_) => FocusNode());
+  final int numberOfFields = 4; // 4-digit code
+  late List<String> codeDigits;
+  late List<FocusNode> focusNodes;
+
+  @override
+  void initState() {
+    super.initState();
+    codeDigits = List.filled(numberOfFields, "");
+    focusNodes = List.generate(numberOfFields, (_) => FocusNode());
+    startTimer();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    for (var node in focusNodes) {
+      node.dispose();
+    }
+    super.dispose();
+  }
 
   void startTimer() {
     timer?.cancel();
@@ -35,21 +53,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
         }
       });
     });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    startTimer();
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    for (var node in focusNodes) {
-      node.dispose();
-    }
-    super.dispose();
   }
 
   void goNextPage() {
@@ -84,11 +87,12 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                   ),
                   child: CustomAuth(
                     title: 'Verify Your Email',
-                    subTitle: 'Enter the 4-digit code sent to ${widget.email}.',
+                    subTitle:
+                        'Enter the $numberOfFields-digit code sent to ${widget.email}.',
                     childWidget: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: List.generate(
-                        6,
+                        numberOfFields,
                         (index) => Container(
                           width: fieldWidth,
                           height: fieldHeight,
@@ -114,7 +118,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                             onChanged: (value) {
                               if (value.isNotEmpty) {
                                 codeDigits[index] = value;
-                                if (index < 5) {
+                                if (index < numberOfFields - 1) {
                                   FocusScope.of(context)
                                       .requestFocus(focusNodes[index + 1]);
                                 } else {
@@ -134,16 +138,17 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                     ),
                     buttonText: 'Verify',
                     onPressed: () {
-                      final code = codeDigits.join();
-                      if (code.length < 6) {
+                      if (codeDigits.any((element) => element.isEmpty)) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text("Please enter all 6 digits"),
+                          SnackBar(
+                            content:
+                                Text("Please enter all $numberOfFields digits"),
                           ),
                         );
                         return;
                       }
-                      // UI فقط حاليا
+
+                      final code = codeDigits.join();
                       goNextPage();
                     },
                     bottomText: isResend
@@ -155,6 +160,10 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                             setState(() {
                               isResend = false;
                               secondsRemaining = 40;
+                              codeDigits = List.filled(numberOfFields, "");
+                              for (var node in focusNodes) {
+                                node.unfocus();
+                              }
                             });
                             startTimer();
                           }

@@ -55,7 +55,7 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<RegisterResponse> register(RegisterRequest request) async {
     try {
       final response = await api.register(request);
-      if (response.message == "User Registered Successfully") {
+      if (response.message == "User Registered Successfully. Please check you email for activation code") {
         return RegisterSuccess(response);
       }
       return RegisterFailure(RegisterErrorResponse(message: response.message));

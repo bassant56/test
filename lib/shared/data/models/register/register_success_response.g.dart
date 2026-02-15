@@ -10,12 +10,14 @@ RegisterSuccessResponse _$RegisterSuccessResponseFromJson(
         Map<String, dynamic> json) =>
     RegisterSuccessResponse(
       message: json['message'] as String,
-      id: json['_id'] as String,
+      flag: json['flag'] as bool,
+      id: json['userId'] as String,
     );
 
 Map<String, dynamic> _$RegisterSuccessResponseToJson(
         RegisterSuccessResponse instance) =>
     <String, dynamic>{
       'message': instance.message,
-      '_id': instance.id,
+      'flag': instance.flag,
+      'userId': instance.id,
     };
