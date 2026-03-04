@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:skill_swap/mobile/presentation/sign/screens/sign_up_screen.dart';
 import 'package:skill_swap/shared/common_ui/base_screen.dart';
 
+import '../../../../shared/bloc/get_profile_cubit/my_profile_cubit.dart';
 import '../../../../shared/bloc/login_bloc/login_bloc.dart';
 import '../../../../shared/bloc/login_bloc/login_event.dart';
 import '../../../../shared/bloc/login_bloc/login_state.dart';
@@ -76,11 +77,22 @@ class _SignInScreenState extends State<SignInScreen> {
         child: BlocConsumer<LoginBloc, LoginState>(
           listener: (context, state) async {
             if (state is LoginFailureState) {
-              setState(() => _handleServerError(state));
+              _handleServerError(state);
+              setState(() {});
+
+              if (emailError == null && passwordError == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.error.message),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
             } else if (state is LoginSuccessState) {
               await LocalStorage.saveToken(state.data.accessToken);
               await LocalStorage.saveRefreshToken(state.data.refreshToken);
-
+              await LocalStorage.saveUserId(state.data.id);
+              sl<MyProfileCubit>().refreshProfile();
               Get.offAll(ScreenManager(initialIndex: 0));
 
               ScaffoldMessenger.of(context).showSnackBar(

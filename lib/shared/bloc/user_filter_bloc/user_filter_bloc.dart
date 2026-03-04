@@ -1,0 +1,172 @@
+import 'package:bloc/bloc.dart';
+import 'package:skill_swap/shared/bloc/user_filter_bloc/user_filter_event.dart';
+import 'package:skill_swap/shared/bloc/user_filter_bloc/user_filter_state.dart';
+
+import '../../data/models/user/user_model.dart';
+import '../../domain/repositories/user_repository.dart';
+
+class UserFilterBloc extends Bloc<UserFilterEvent, UserFilterState> {
+  final UserRepository userRepository;
+  final int limit;
+
+  int _currentPage = 1;
+  bool _isLastPage = false;
+  bool _isLoadingMore = false;
+
+  int get currentPage => _currentPage;
+
+  UserFilterBloc(
+      {required this.userRepository,
+      required List<UserModel> allUsers,
+      this.limit = 10,
+      int initialPage = 1})
+      : _currentPage = initialPage,
+        super(UserFilterState(filteredList: allUsers)) {
+    on<SearchUserEvent>((event, emit) async {
+      if (_isLoadingMore) return;
+
+      emit(state.copyWith(isLoading: true));
+
+      _currentPage = 1;
+      _isLastPage = false;
+
+      final users = await userRepository.searchUsers(
+        query: event.query,
+        page: _currentPage,
+        limit: limit,
+      );
+
+      emit(state.copyWith(
+        filteredList: users,
+        isLoading: false,
+      ));
+    });
+
+    on<ApplyFiltersEvent>((event, emit) async {
+      if (_isLoadingMore) return;
+
+      emit(state.copyWith(isLoading: true));
+
+      _currentPage = 1;
+      _isLastPage = false;
+
+      final users = await userRepository.filterUsers(
+        role: event.role,
+        track: event.track,
+        minRating: event.minRate?.toInt(),
+        minPrice: event.minPrice?.toInt(),
+        maxPrice: event.maxPrice?.toInt(),
+        page: _currentPage,
+        limit: limit,
+      );
+
+      emit(state.copyWith(
+        filteredList: users,
+        isLoading: false,
+        minPrice: event.minPrice ?? state.minPrice,
+        maxPrice: event.maxPrice ?? state.maxPrice,
+        selectedRate: event.minRate?.toInt(),
+        selectedRole: event.role,
+        selectedTrack: event.track,
+      ));
+    });
+
+    on<SortUserEvent>((event, emit) async {
+      if (_isLoadingMore) return;
+
+      emit(state.copyWith(isLoading: true));
+
+      _currentPage = 1;
+      _isLastPage = false;
+
+      final users = await userRepository.sortUsers(
+        query: _mapSortType(event.type),
+        page: _currentPage,
+        limit: limit,
+      );
+
+      emit(state.copyWith(
+        filteredList: users,
+        isLoading: false,
+      ));
+    });
+
+    on<ResetFiltersEvent>((event, emit) async {
+      if (_isLoadingMore) return;
+
+      emit(state.copyWith(isLoading: true));
+
+      _currentPage = 1;
+      _isLastPage = false;
+
+      final users =
+          await userRepository.getAllUsers(page: _currentPage, limit: limit);
+
+      emit(UserFilterState(filteredList: users));
+    });
+
+    on<LoadMoreUsersEvent>((event, emit) async {
+      if (state.isLastPage || state.isLoadingMore) return;
+
+      emit(state.copyWith(isLoadingMore: true));
+
+      final nextPage = event.page;
+      final limit = event.limit;
+
+      List<UserModel> newUsers = [];
+
+      if (event.query != null && event.query!.isNotEmpty) {
+        // Search
+        newUsers = await userRepository.searchUsers(
+          query: event.query!,
+          page: nextPage,
+          limit: limit,
+        );
+      } else if (event.role != null ||
+          event.track != null ||
+          event.minRate != null ||
+          event.minPrice != null ||
+          event.maxPrice != null) {
+        // Filter
+        newUsers = await userRepository.filterUsers(
+          role: event.role,
+          track: event.track,
+          minRating: event.minRate?.toInt(),
+          minPrice: event.minPrice?.toInt(),
+          maxPrice: event.maxPrice?.toInt(),
+          page: nextPage,
+          limit: limit,
+        );
+      } else {
+        // Load all
+        newUsers = await userRepository.getAllUsers(
+          page: nextPage,
+          limit: limit,
+        );
+      }
+
+      final lastPage = newUsers.length < limit;
+
+      emit(state.copyWith(
+        filteredList: [...state.filteredList, ...newUsers],
+        isLastPage: lastPage,
+        isLoadingMore: false,
+      ));
+    });
+  }
+
+  String _mapSortType(SortType type) {
+    switch (type) {
+      case SortType.priceLowToHigh:
+        return "price_asc";
+      case SortType.priceHighToLow:
+        return "price_desc";
+      case SortType.nameAZ:
+        return "name_asc";
+      case SortType.nameZA:
+        return "name_desc";
+      case SortType.rateHigh:
+        return "rate_desc";
+    }
+  }
+}

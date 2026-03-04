@@ -14,9 +14,11 @@ import 'package:skill_swap/shared/core/theme/theme_controller.dart';
 import 'package:skill_swap/shared/data/quiz/quiz_controller.dart';
 import 'package:skill_swap/shared/dependency_injection/injection.dart';
 import 'package:skill_swap/shared/helper/local_storage.dart';
+import 'package:skill_swap/shared/core/network/pusher_service.dart';
 
 import 'desktop/presentation/common/desktop_scaffold.dart';
 import 'desktop/presentation/common/desktop_screen_manager.dart';
+import 'desktop/presentation/sign/screens/sign_in_screen.dart';
 import 'mobile/presentation/onboarding_screen/screens/onboarding.dart';
 import 'mobile/presentation/sign/screens/sign_in_screen.dart';
 
@@ -43,6 +45,14 @@ void main() async {
   final isOnboardingSeen = await LocalStorage.isOnboardingSeen();
   final isLogged = await LocalStorage.isLoggedIn();
 
+  // Initialize Pusher for logged-in users
+  if (isLogged) {
+    final userId = await LocalStorage.getUserId();
+    if (userId != null) {
+      sl<PusherService>().init(userId: userId);
+    }
+  }
+
   Widget startScreen;
 
   if (!isOnboardingSeen) {
@@ -57,9 +67,7 @@ void main() async {
         }
         if (constraints.maxWidth >= 800) {
           // Desktop or large screen
-          return DesktopScaffold(
-            body: DesktopScreenManager(key: desktopKey),
-          );
+          return SignInDesktop();
         }
         return ScreenManager(); // Mobile
       },

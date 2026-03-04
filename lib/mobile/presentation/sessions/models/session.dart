@@ -1,23 +1,26 @@
- class Session {
-  final String id;
+class SessionModel {
+  final String sessionId;
+  final String instructorId;
   final String image;
   final String name;
   final String role;
-  final String type;
   final DateTime dateTime;
-  final String price;
+  final int price;
   final String status;
-  final String timeAgo;
+  final String rawStatus;
+  final DateTime timeAgo;
 
-  Session({
-    required this.id,
-    required this.image,
-    required this.name,
-    required this.role,
-    required this.type,
-    required this.dateTime,
-    required this.price,
-    required this.status,
-    required this.timeAgo
-  });
- }
+  // final DateTime createAt;
+
+  SessionModel(
+      {required this.sessionId,
+      required this.instructorId,
+      required this.image,
+      required this.name,
+      required this.role,
+      required this.dateTime,
+      required this.price,
+      required this.status,
+      required this.rawStatus,
+      required this.timeAgo});
+}
