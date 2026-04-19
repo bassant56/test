@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 
-import '../../../../shared/bloc/get_profile_cubit/my_profile_cubit.dart';
-import '../../../../shared/dependency_injection/injection.dart';
 import '../pages/overview_page.dart';
 import '../pages/reviews_page.dart';
 import '../pages/skills_page.dart';
@@ -11,7 +8,9 @@ import '../widgets/profile_header.dart';
 import '../widgets/profile_tabs.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({Key? key}) : super(key: key);
+  final int initialTab;
+
+  const ProfileScreen({super.key, this.initialTab = 0});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -24,7 +23,8 @@ class _ProfileScreenState extends State<ProfileScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController =
+        TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
   }
 
   @override
@@ -35,15 +35,18 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
+    final screenHeight = MediaQuery
+        .of(context)
+        .size
+        .height;
     return Scaffold(
       body: Stack(
         children: [
           Column(children: [
-            BlocProvider(
-                create: (_) => sl<MyProfileCubit>()..fetchMyProfile(),
-                child: const ProfileHeader()),
-            //  const ProfileHeader()
+            // BlocProvider(
+            //     create: (_) => sl<MyProfileCubit>()..fetchMyProfile(),
+            //     child: const ProfileHeader()),
+            const ProfileHeader()
           ]),
           Positioned(
             top: 184,
@@ -54,7 +57,9 @@ class _ProfileScreenState extends State<ProfileScreen>
               width: double.infinity,
               constraints: BoxConstraints(minHeight: screenHeight),
               decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
+                color: Theme
+                    .of(context)
+                    .scaffoldBackgroundColor,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(24),
                   topRight: Radius.circular(24),
@@ -66,8 +71,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                       tabController: _tabController,
                       tabs: ['overview'.tr, 'skills'.tr, 'reviews'.tr]),
                   Expanded(
-                    child: BlocProvider(
-                      create: (_) => sl<MyProfileCubit>()..fetchMyProfile(),
                       child: TabBarView(
                         controller: _tabController,
                         children: const [
@@ -80,9 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             child: ReviewsPage(),
                           ),
                         ],
-                      ),
-                    ),
-                  ),
+                      )),
                 ],
               ),
             ),

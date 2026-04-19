@@ -9,7 +9,9 @@ import '../pages/upcoming_sessions_page.dart';
 import '../widgets/session_header.dart';
 
 class SessionsScreen extends StatefulWidget {
-  const SessionsScreen({super.key});
+  final int initialTab;
+
+  const SessionsScreen({super.key, this.initialTab = 0});
 
   @override
   State<SessionsScreen> createState() => _SessionsScreenState();
@@ -35,6 +37,15 @@ class _SessionsScreenState extends State<SessionsScreen> {
       default:
         return "accepted";
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    selected = widget.initialTab;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<GetBookingsCubit>().fetchAllBookings("accepted");
+    });
   }
 
   @override

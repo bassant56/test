@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../desktop/presentation/chat_channel/models/message_model.dart';
 import '../../../../shared/core/theme/app_palette.dart';
 
+//                        widget.onChannelSelected?.call(channel["name"]!);
 class ChatScreen extends StatefulWidget {
   final String channelName;
 
@@ -21,7 +22,9 @@ class _ChatScreenState extends State<ChatScreen> {
   List<Message> get messages => chats[widget.channelName] ?? [];
 
   void _sendMessage() {
-    if (_controller.text.trim().isEmpty) return;
+    if (_controller.text
+        .trim()
+        .isEmpty) return;
 
     chats.putIfAbsent(widget.channelName, () => []);
 
@@ -41,9 +44,12 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = Theme
+        .of(context)
+        .brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: isDark ? AppPalette.darkSurface : AppPalette.lightSurface,
+      backgroundColor: isDark ? AppPalette.darkSurface : AppPalette
+          .lightSurface,
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -74,7 +80,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Text(
                   "No messages yet",
                   style: TextStyle(
-                    color: Theme.of(context).textTheme.bodyLarge!.color,
+                    color: Theme
+                        .of(context)
+                        .textTheme
+                        .bodyLarge!
+                        .color,
                   ),
                 ),
               )
@@ -84,18 +94,22 @@ class _ChatScreenState extends State<ChatScreen> {
                 itemBuilder: (context, index) {
                   final message = messages[index];
                   return Align(
-                    alignment: message.isMe ? Alignment.centerRight : Alignment.centerLeft,
+                    alignment: message.isMe ? Alignment.centerRight : Alignment
+                        .centerLeft,
                     child: Container(
                       margin: const EdgeInsets.symmetric(vertical: 6),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: message.isMe ? const Color(0xFF0D035F) : const Color(0xFFF2F5F8),
+                        color: message.isMe
+                            ? const Color(0xFF0D035F)
+                            : const Color(0xFFF2F5F8),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
                         message.text,
                         style: TextStyle(
-                          color: message.isMe ? Colors.white : const Color(0xFF0D035F),
+                          color: message.isMe ? Colors.white : const Color(
+                              0xFF0D035F),
                         ),
                       ),
                     ),
@@ -109,7 +123,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   child: TextField(
                     controller: _controller,
                     decoration: InputDecoration(
-                      fillColor: Theme.of(context).cardColor,
+                      fillColor: Theme
+                          .of(context)
+                          .cardColor,
                       hintText: "Message...",
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -118,7 +134,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.send, color: Theme.of(context).textTheme.bodyLarge!.color),
+                  icon: Icon(Icons.send, color: Theme
+                      .of(context)
+                      .textTheme
+                      .bodyLarge!
+                      .color),
                   onPressed: _sendMessage,
                 ),
               ],

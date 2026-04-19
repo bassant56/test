@@ -13,10 +13,10 @@ class ProfileResponse {
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'message': message,
-      'user': user.toJson(),
-    };
-  }
+// Map<String, dynamic> toJson() {
+//   return {
+//     'message': message,
+//     'user': user.toJson(),
+//   };
+// }
 }

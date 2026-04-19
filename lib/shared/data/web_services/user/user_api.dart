@@ -59,4 +59,7 @@ abstract class UserApi {
 
   @DELETE("user/delete")
   Future<void> deleteAccount();
+
+  @POST("user/request-mentor")
+  Future<dynamic> requestMentor();
 }

@@ -10,6 +10,11 @@ import '../../data/models/update_profile/update_profile_response.dart';
 abstract class UserRepository {
   Future<List<UserModel>> getAllUsers({required int page, int limit = 10});
 
+  Future<List<UserModel>> getUsersWithoutAdminOnly({
+    required int page,
+    int limit = 10,
+  });
+
   Future<MyProfile> getMyProfile();
 
   Future<List<UserModel>> searchUsers(
@@ -34,4 +39,6 @@ abstract class UserRepository {
   Future<UpdateProfileResponse> updateProfileImage(String imagePath);
 
   Future<DeleteAccountResponse> deleteAccount();
+
+  Future<String> requestMentor();
 }

@@ -32,11 +32,13 @@ class ActiveBookingBloc extends Bloc<ActiveBookingEvent, ActiveBookingState> {
         case BookingDetailsSuccess d:
           _cachedBooking = d.data.booking;
           emit(BookingLoaded(d.data.booking));
+
         case BookingDetailsFailure f:
           emit(BookingError(f.error.message));
       }
     });
 
+    /// 🔥 CREATE BOOKING
     on<CreateBooking>((event, emit) async {
       emit(BookingLoading());
 
@@ -45,12 +47,19 @@ class ActiveBookingBloc extends Bloc<ActiveBookingEvent, ActiveBookingState> {
       switch (response) {
         case BookingSuccess s:
           _cachedBooking = s.data.bookSession;
+
+          /// ✅ ADD THIS
+          emit(BookingCreatedSuccess(s.data.bookSession));
+
+          /// UI يكمل طبيعي
           emit(BookingLoaded(s.data.bookSession));
+
         case BookingFailure f:
           emit(BookingError(f.error.message));
       }
     });
 
+    /// 🔥 UPDATE BOOKING
     on<UpdateBooking>((event, emit) async {
       emit(BookingLoading());
 
@@ -59,12 +68,17 @@ class ActiveBookingBloc extends Bloc<ActiveBookingEvent, ActiveBookingState> {
 
       switch (updateResponse) {
         case UpdateBookingSuccess _:
+
+          /// ✅ ADD THIS
+          emit(BookingUpdatedSuccess());
+
           final detailsResponse = await repo.getBookingDetails(event.id);
 
           switch (detailsResponse) {
             case BookingDetailsSuccess d:
               _cachedBooking = d.data.booking;
               emit(BookingLoaded(d.data.booking));
+
             case BookingDetailsFailure f:
               emit(BookingError(f.error.message));
           }
@@ -75,6 +89,7 @@ class ActiveBookingBloc extends Bloc<ActiveBookingEvent, ActiveBookingState> {
       }
     });
 
+    /// 🔥 CANCEL BOOKING
     on<CancelBooking>((event, emit) async {
       emit(BookingLoading());
 
@@ -82,9 +97,12 @@ class ActiveBookingBloc extends Bloc<ActiveBookingEvent, ActiveBookingState> {
 
       switch (response) {
         case CancelBookingSuccess _:
+
+          /// ✅ ADD THIS
+          emit(BookingCancelledSuccess());
+
           _cachedBooking = null;
           emit(BookingIdle());
-          break;
 
         case CancelBookingFailure f:
           emit(BookingError(f.error.message));

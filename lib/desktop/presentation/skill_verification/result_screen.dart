@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../main.dart';
 import '../../../shared/common_ui/screen_manager/screen_manager.dart';
 import '../../../shared/core/theme/app_palette.dart';
 import '../../../shared/data/quiz/quiz_controller.dart';
@@ -34,24 +35,26 @@ class ResultScreen extends StatelessWidget {
               Text(
                 passed ? "Congratulations!" : "Keep Learning!",
                 style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).textTheme.bodyLarge!.color
-                ),
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).textTheme.bodyLarge!.color),
               ),
               const SizedBox(height: 8),
               Text(
                 "${percent.toInt()}%",
                 style: TextStyle(
-                  fontSize: 36,
-                  fontWeight: FontWeight.bold,
-                    color: Theme.of(context).textTheme.bodyLarge!.color
-                ),
+                    fontSize: 36,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).textTheme.bodyLarge!.color),
               ),
               const SizedBox(height: 8),
               Text(
                 "You got $score out of $total questions correct",
-                style: TextStyle(fontSize: 16, color: isDark ? AppPalette.darkTextPrimary : const Color(0xFF0D035F)),
+                style: TextStyle(
+                    fontSize: 16,
+                    color: isDark
+                        ? AppPalette.darkTextPrimary
+                        : const Color(0xFF0D035F)),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
@@ -111,7 +114,7 @@ class ResultScreen extends StatelessWidget {
                   if (Get.isRegistered<QuizController>()) {
                     Get.find<QuizController>().resetQuiz();
                   }
-                  Get.to(ScreenManager(initialIndex: 4,));
+                  desktopKey.currentState?.openPage(index: 4);
                 },
                 child: const Text(
                   "Continue",

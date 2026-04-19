@@ -1,19 +1,22 @@
 import 'dart:async';
-import 'dart:convert'; // عشان Base64
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../shared/bloc/book_session/book_session_bloc.dart';
-import '../../../../shared/bloc/book_session/book_session_event.dart';
 import '../../../../shared/bloc/get_bookings_cubit/get_bookings_cubit.dart';
+import '../../../../shared/bloc/get_users_cubit/users_cubit.dart';
+import '../../../../shared/bloc/join_session_bloc/join_session_bloc.dart';
+import '../../../../shared/bloc/join_session_bloc/join_session_event.dart';
+import '../../../../shared/bloc/join_session_bloc/join_session_state.dart';
 import '../../../../shared/bloc/pay_booking_bloc/pay_booking_bloc.dart';
 import '../../../../shared/bloc/status_book_bloc/status_book_bloc.dart';
 import '../../../../shared/data/models/status_booking/status_booking_request.dart';
 import '../../../../shared/dependency_injection/injection.dart';
-import '../../book_session/screens/book_session.dart';
+import '../../book_session/screens/profile_mentor.dart';
+import '../../book_session/widgets/session_booking_page.dart';
 import '../../payment/payment_webview_screen.dart';
 import '../../video_call/callID.dart';
 import '../models/session.dart';
@@ -32,6 +35,7 @@ class SessionCard extends StatefulWidget {
 class _SessionCardState extends State<SessionCard> {
   late Duration _timeRemaining;
   Timer? _timer;
+  bool _isJoining = false;
 
   bool get isPending => widget.session.rawStatus == "pending";
 
@@ -66,6 +70,7 @@ class _SessionCardState extends State<SessionCard> {
   @override
   void initState() {
     super.initState();
+
     if (isAccepted && widget.session.price == 0) {
       _updateTime();
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
@@ -118,7 +123,7 @@ class _SessionCardState extends State<SessionCard> {
   }
 
   Widget _buildUserImage(double cardWidth) {
-    final image = widget.session.image;
+    final image = widget.session.userImage;
 
     if (image == null || image.isEmpty) {
       return _buildPlaceholder(cardWidth);
@@ -138,6 +143,7 @@ class _SessionCardState extends State<SessionCard> {
       try {
         final base64Str = image.split(',')[1];
         final bytes = base64Decode(base64Str);
+
         return Image.memory(
           bytes,
           width: cardWidth * 0.25,
@@ -155,10 +161,14 @@ class _SessionCardState extends State<SessionCard> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenWidth = MediaQuery
+        .of(context)
+        .size
+        .width;
     final cardWidth = screenWidth * 0.35;
 
     final bloc = context.read<StatusBookBloc>();
+
     final isLoading =
         bloc.loadingSessions[widget.session.sessionId.toString()] ?? false;
 
@@ -167,41 +177,91 @@ class _SessionCardState extends State<SessionCard> {
         if (state is StatusBookSuccess &&
             state.sessionId == widget.session.sessionId.toString()) {
           Get.snackbar("Success", state.success.data.message);
-          context
-              .read<GetBookingsCubit>()
-              .fetchAllBookings(widget.currentStatus);
+
+          final cubit = context.read<GetBookingsCubit>();
+
+          cubit.removeBooking(state.sessionId);
+
+          cubit.fetchAllBookings(widget.currentStatus);
         } else if (state is StatusBookFailure &&
             state.sessionId == widget.session.sessionId.toString()) {
           Get.snackbar("Error", state.error.message);
         }
       },
       child: InkWell(
-        onTap: () {
-          final bookingId = widget.session.sessionId.toString();
+        onTap: isPending
+            ? () async {
+          final user = await context
+              .read<UsersCubit>()
+              .getUserById(widget.session.userId);
 
-          Get.to(
-            BlocProvider(
-              create: (_) =>
-                  sl<ActiveBookingBloc>()..add(LoadBookingDetails(bookingId)),
-              child: BookSessionScreen(
-                userId: widget.session.instructorId,
-                bookingId: bookingId,
-                userName: widget.session.name,
-                price: widget.session.price,
+          if (user != null) {
+            Get.to(
+              ProfileMentor(
+                id: user.id,
+                image: user.userImage.secureUrl ?? "",
+                name: user.name,
+                track: user.track.name,
+                rate: user.rate ?? 5.0,
+                bio: user.profile.bio ?? "",
+                hoursAvailable: user.freeHours ?? 5,
+                peopleHelped: user.helpTotalHours ?? 0,
+                hourlyRate: widget.session.price,
+                skills: user.skills ?? [],
+                reviews: user.reviews ?? [],
               ),
-            ),
-          );
-        },
+            )?.then((_) {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) =>
+                    BookingBottomSheet(
+                      userId: user.id,
+                      userName: user.name,
+                      price: widget.session.price,
+                      bookingId: widget.session.sessionId.toString(),
+                      availableDates: [],
+                    ),
+              );
+            });
+          } else {
+            Get.snackbar("Error", "User data not found");
+          }
+        }
+            : null,
+        // onTap: () {
+        //   final bookingId = widget.session.sessionId.toString();
+        //
+        //   Get.to(
+        //     BlocProvider(
+        //       create: (_) =>
+        //           sl<ActiveBookingBloc>()..add(LoadBookingDetails(bookingId)),
+        //       child: BookSessionScreen(
+        //         userId: widget.session.userId,
+        //         bookingId: bookingId,
+        //         userName: widget.session.userName,
+        //         price: widget.session.price,
+        //       ),
+        //     ),
+        //   );
+        // },
         child: Container(
           padding: EdgeInsets.all(screenWidth * 0.04),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: Theme
+                .of(context)
+                .cardColor,
             borderRadius: BorderRadius.circular(screenWidth * 0.04),
-            border: Border.all(color: Theme.of(context).dividerColor),
+            border: Border.all(color: Theme
+                .of(context)
+                .dividerColor),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+
+              /// HEADER
               Row(
                 children: [
                   ClipOval(child: _buildUserImage(cardWidth)),
@@ -210,17 +270,26 @@ class _SessionCardState extends State<SessionCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.session.name,
-                            style: Theme.of(context).textTheme.titleMedium),
-                        Text(widget.session.role,
-                            style: Theme.of(context).textTheme.bodySmall),
+                        Text(widget.session.userName,
+                            style: Theme
+                                .of(context)
+                                .textTheme
+                                .titleMedium),
+                        Text(widget.session.userRole,
+                            style: Theme
+                                .of(context)
+                                .textTheme
+                                .bodySmall),
                       ],
                     ),
                   ),
                   if (isRequested)
                     Text(
                       timeAgoFromServer(widget.session.timeAgo),
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: Theme
+                          .of(context)
+                          .textTheme
+                          .bodySmall,
                     )
                   else
                     Container(
@@ -244,11 +313,14 @@ class _SessionCardState extends State<SessionCard> {
                     ),
                 ],
               ),
+
               SizedBox(height: screenWidth * 0.04),
+
               iconText(
                 context: context,
                 icon: Icons.access_time,
                 data: formatTime12h(widget.session.dateTime),
+                extra: "${widget.session.duration} min",
                 screenWidth: screenWidth,
               ),
               SizedBox(height: screenWidth * 0.02),
@@ -256,10 +328,13 @@ class _SessionCardState extends State<SessionCard> {
                 context: context,
                 icon: Icons.calendar_today_outlined,
                 data:
-                    "${widget.session.dateTime.day}/${widget.session.dateTime.month}/${widget.session.dateTime.year}",
+                "${widget.session.dateTime.day}/${widget.session.dateTime
+                    .month}/${widget.session.dateTime.year}",
                 screenWidth: screenWidth,
               ),
+
               SizedBox(height: screenWidth * 0.02),
+
               iconText(
                 context: context,
                 icon: Icons.attach_money,
@@ -268,206 +343,197 @@ class _SessionCardState extends State<SessionCard> {
                     : '${widget.session.price}',
                 screenWidth: screenWidth,
               ),
+
               SizedBox(height: screenWidth * 0.04),
+
+              /// REQUESTED
               if (isRequested)
                 Row(
                   children: [
                     Expanded(
                       child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                        ),
                         onPressed: isLoading
                             ? null
                             : () {
-                                context.read<StatusBookBloc>().add(
-                                      StatusBookSession(
-                                        id: widget.session.sessionId,
-                                        request: StatusBookingRequest(
-                                            status: "accepted"),
-                                      ),
-                                    );
-                              },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(screenWidth * 0.02),
-                          ),
+                          context.read<StatusBookBloc>().add(
+                            StatusBookSession(
+                              id: widget.session.sessionId,
+                              request: StatusBookingRequest(
+                                  status: "accepted"),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          "Accept",
+                          style: TextStyle(color: Colors.white),
                         ),
-                        child: isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Text(
-                                "Accept",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: screenWidth * 0.035,
-                                ),
-                              ),
                       ),
                     ),
                     SizedBox(width: screenWidth * 0.03),
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: isLoading
-                            ? null
-                            : () {
-                                context.read<StatusBookBloc>().add(
-                                      StatusBookSession(
-                                        id: widget.session.sessionId,
-                                        request: StatusBookingRequest(
-                                            status: "rejected"),
-                                      ),
-                                    );
-                              },
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.red,
                           side: const BorderSide(color: Colors.red),
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(screenWidth * 0.02),
-                          ),
                         ),
-                        child: isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.red,
-                                ),
-                              )
-                            : Text(
-                                "Decline",
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: screenWidth * 0.035,
-                                ),
-                              ),
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                          context.read<StatusBookBloc>().add(
+                            StatusBookSession(
+                              id: widget.session.sessionId,
+                              request: StatusBookingRequest(
+                                  status: "rejected"),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          "Decline",
+                          style: TextStyle(color: Colors.white),
+                        ),
                       ),
                     ),
                   ],
                 )
-              else if (isAccepted && widget.session.price == 0)
-                GestureDetector(
-                  onTap: _timeRemaining.inSeconds <= 0
-                      ? () {
-                          Get.to(() => CallPage(
-                                callID: 'room',
-                                userID: widget.session.instructorId,
-                                userName: widget.session.name,
-                              ));
+
+              /// FREE SESSION
+              else
+                if (isAccepted && widget.session.price == 0)
+                  BlocProvider(
+                    create: (_) => sl<JoinSessionBloc>(),
+                    child: BlocConsumer<JoinSessionBloc, JoinSessionState>(
+                      listener: (context, state) {
+                        if (state is JoinSessionSuccess) {
+                          //  Get.to(() => CallPage(session: widget.session));
+                        } else if (state is JoinSessionFailure) {
+                          Get.snackbar("Error", state.error);
                         }
-                      : null,
-                  child: Container(
-                    height: screenWidth * 0.11,
-                    width: double.infinity,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _timeRemaining.inSeconds > 0
-                          ? Theme.of(context).primaryColor
-                          : Colors.green,
-                      borderRadius: BorderRadius.circular(screenWidth * 0.03),
-                    ),
-                    child: Text(
-                      _timeRemaining.inSeconds > 0
-                          ? "Session starts in ${_formatDuration(_timeRemaining)}"
-                          : "Live now",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: screenWidth * 0.035,
-                      ),
-                    ),
-                  ),
-                )
-              else if (isAccepted && widget.session.price > 0)
-                BlocProvider(
-                  create: (_) => sl<PayBookingBloc>(),
-                  child: BlocConsumer<PayBookingBloc, PayBookingState>(
-                    listener: (context, state) {
-                      if (state is PayBookingSuccessState) {
-                        Get.to(() => PaymentWebViewScreen(
-                              checkoutUrl: state.checkoutUrl,
-                              successUrl: state.successUrl,
-                              cancelUrl: state.cancelUrl,
-                            ));
-                      } else if (state is PayBookingFailureState) {
-                        Get.snackbar(
-                          'Payment Error',
-                          state.error,
-                          snackPosition: SnackPosition.BOTTOM,
-                          backgroundColor: Colors.red.withOpacity(0.9),
-                          colorText: Colors.white,
-                        );
-                      }
-                    },
-                    builder: (context, state) {
-                      final isPayLoading = state is PayBookingLoading;
-                      return GestureDetector(
-                        onTap: isPayLoading
-                            ? null
-                            : () {
-                                context.read<PayBookingBloc>().add(
-                                      PayBookingRequested(
-                                        bookingId: widget.session.sessionId,
-                                      ),
-                                    );
-                              },
-                        child: Container(
-                          height: screenWidth * 0.11,
-                          width: double.infinity,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).primaryColor,
-                            borderRadius:
-                                BorderRadius.circular(screenWidth * 0.03),
-                          ),
-                          child: isPayLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
+                      },
+                      builder: (context, state) {
+                        final isJoining = state is JoinSessionLoading;
+
+                        return GestureDetector(
+                          onTap: (_timeRemaining.inSeconds <= 0 && !isJoining)
+                              ? () {
+                            context.read<JoinSessionBloc>().add(
+                              JoinSessionRequested(
+                                widget.session.sessionId,
+                              ),
+                            );
+                          }
+                              : null,
+                          child: Container(
+                            height: screenWidth * 0.11,
+                            width: double.infinity,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: _timeRemaining.inSeconds > 0
+                                  ? Theme
+                                  .of(context)
+                                  .primaryColor
+                                  : Colors.green,
+                              borderRadius:
+                              BorderRadius.circular(screenWidth * 0.03),
+                            ),
+                            child: isJoining
+                                ? const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 18,
+                                  height: 18,
                                   child: CircularProgressIndicator(
+                                    color: Colors.white,
                                     strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Text(
-                                  "pay_now".tr,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: screenWidth * 0.035,
                                   ),
                                 ),
-                        ),
-                      );
-                    },
-                  ),
-                )
-              else
-                Container(
-                  height: screenWidth * 0.11,
-                  width: double.infinity,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isPending ? Colors.grey.shade300 : Colors.green,
-                    borderRadius: BorderRadius.circular(screenWidth * 0.03),
-                  ),
-                  child: Text(
-                    isPending ? "pending_approval".tr : "join_now".tr,
-                    style: TextStyle(
-                      color: isPending ? Colors.black : Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: screenWidth * 0.035,
+                                SizedBox(width: 10),
+                                Text(
+                                  "Joining...",
+                                  style: TextStyle(color: Colors.white),
+                                ),
+                              ],
+                            )
+                                : Text(
+                              _timeRemaining.inSeconds > 0
+                                  ? "Session starts in ${_formatDuration(
+                                  _timeRemaining)}"
+                                  : "Live now",
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  ),
-                ),
+                  )
+
+                /// PAID SESSION
+                else
+                  if (isAccepted && widget.session.price > 0)
+                    BlocProvider(
+                      create: (_) => sl<PayBookingBloc>(),
+                      child: BlocConsumer<PayBookingBloc, PayBookingState>(
+                        listener: (context, state) {
+                          if (state is PayBookingSuccessState) {
+                            Get.to(() =>
+                                PaymentWebViewScreen(
+                                  checkoutUrl: state.checkoutUrl,
+                                  successUrl: state.successUrl,
+                                  cancelUrl: state.cancelUrl,
+                                ));
+                          } else if (state is PayBookingFailureState) {
+                            Get.snackbar("Payment Error", state.error);
+                          }
+                        },
+                        builder: (context, state) {
+                          final isPayLoading = state is PayBookingLoading;
+
+                          return GestureDetector(
+                            onTap: isPayLoading
+                                ? null
+                                : () {
+                              context.read<PayBookingBloc>().add(
+                                PayBookingRequested(
+                                  bookingId: widget.session.sessionId,
+                                ),
+                              );
+                            },
+                            child: Container(
+                              height: screenWidth * 0.11,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Theme
+                                    .of(context)
+                                    .primaryColor,
+                                borderRadius:
+                                BorderRadius.circular(screenWidth * 0.03),
+                              ),
+                              child: isPayLoading
+                                  ? const CircularProgressIndicator(
+                                  color: Colors.white)
+                                  : const Text(
+                                "Pay Now",
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    )
+                  else
+                    Container(
+                      height: screenWidth * 0.11,
+                      width: double.infinity,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(screenWidth * 0.03),
+                      ),
+                      child: const Text("Pending approval"),
+                    ),
             ],
           ),
         ),
@@ -481,22 +547,18 @@ Widget iconText({
   required IconData icon,
   required String data,
   required double screenWidth,
+  String? extra,
 }) {
-  final textColor = Theme.of(context).textTheme.bodyMedium!.color;
-
   return Row(
     children: [
-      Icon(icon,
-          size: screenWidth * 0.045,
-          color: data == "Free" ? Colors.green : textColor),
+      Icon(icon, size: screenWidth * 0.045),
       SizedBox(width: screenWidth * 0.015),
       Flexible(
         child: Text(
-          data,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: screenWidth * 0.035,
-                color: data == "Free" ? Colors.green : null,
-              ),
+          extra != null ? "$data • $extra" : data,
+          style: TextStyle(
+            color: data == "Free" ? Colors.green : null,
+          ),
         ),
       ),
     ],
@@ -511,9 +573,6 @@ Widget _buildPlaceholder(double cardWidth) {
       shape: BoxShape.circle,
       color: Colors.grey,
     ),
-    child: const Icon(
-      Icons.person,
-      color: Colors.white,
-    ),
+    child: const Icon(Icons.person, color: Colors.white),
   );
 }

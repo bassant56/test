@@ -11,15 +11,13 @@ part of 'user_api.dart';
 // ignore_for_file: unnecessary_brace_in_string_interps,no_leading_underscores_for_local_identifiers,unused_element,unnecessary_string_interpolations,unused_element_parameter,avoid_unused_constructor_parameters,unreachable_from_main
 
 class _UserApi implements UserApi {
-  _UserApi(this._dio, {this.baseUrl, this.errorLogger}) {
+  _UserApi(this._dio, {this.baseUrl}) {
     baseUrl ??= 'https://skill-swaapp.vercel.app/';
   }
 
   final Dio _dio;
 
   String? baseUrl;
-
-  final ParseErrorLogger? errorLogger;
 
   @override
   Future<UsersResponse> getAllUsers(int page, int limit) async {
@@ -42,7 +40,6 @@ class _UserApi implements UserApi {
     try {
       _value = UsersResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
-      errorLogger?.logError(e, s, _options, response: _result);
       rethrow;
     }
     return _value;
@@ -69,7 +66,6 @@ class _UserApi implements UserApi {
     try {
       _value = ProfileResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
-      errorLogger?.logError(e, s, _options, response: _result);
       rethrow;
     }
     return _value;
@@ -78,8 +74,8 @@ class _UserApi implements UserApi {
   @override
   Future<UsersResponse> searchUsers({
     String? query,
-    int page,
-    int limit,
+    int? page,
+    int? limit,
   }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{
@@ -105,14 +101,14 @@ class _UserApi implements UserApi {
     try {
       _value = UsersResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
-      errorLogger?.logError(e, s, _options, response: _result);
       rethrow;
     }
     return _value;
   }
 
   @override
-  Future<UsersResponse> sortUsers({String? query, int page, int limit}) async {
+  Future<UsersResponse> sortUsers(
+      {String? query, int? page, int? limit}) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{
       r'sort': query,
@@ -137,7 +133,6 @@ class _UserApi implements UserApi {
     try {
       _value = UsersResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
-      errorLogger?.logError(e, s, _options, response: _result);
       rethrow;
     }
     return _value;
@@ -150,8 +145,8 @@ class _UserApi implements UserApi {
     int? minRating,
     int? minPrice,
     int? maxPrice,
-    int page,
-    int limit,
+    int? page,
+    int? limit,
   }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{
@@ -181,7 +176,6 @@ class _UserApi implements UserApi {
     try {
       _value = UsersResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
-      errorLogger?.logError(e, s, _options, response: _result);
       rethrow;
     }
     return _value;
@@ -232,17 +226,7 @@ class _UserApi implements UserApi {
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
     final _result = await _dio.fetch<Map<String, dynamic>>(_options);
-    late Map<String, dynamic> _value;
-    try {
-      _value = _result.data!.map(
-        (k, dynamic v) =>
-            MapEntry(k, dynamic.fromJson(v as Map<String, dynamic>)),
-      );
-    } on Object catch (e, s) {
-      errorLogger?.logError(e, s, _options, response: _result);
-      rethrow;
-    }
-    return _value;
+    return _result.data!;
   }
 
   @override
@@ -269,7 +253,6 @@ class _UserApi implements UserApi {
     try {
       _value = ChangePasswordSuccessResponse.fromJson(_result.data!);
     } on Object catch (e, s) {
-      errorLogger?.logError(e, s, _options, response: _result);
       rethrow;
     }
     return _value;
@@ -292,6 +275,27 @@ class _UserApi implements UserApi {
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
     await _dio.fetch<void>(_options);
+  }
+
+  @override
+  Future<dynamic> requestMentor() async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'POST', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            'user/request-mentor',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
   }
 
   RequestOptions _setStreamType<T>(RequestOptions requestOptions) {

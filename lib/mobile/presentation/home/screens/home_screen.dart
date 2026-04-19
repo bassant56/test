@@ -7,6 +7,7 @@ import 'package:skill_swap/shared/bloc/get_profile_cubit/my_profile_cubit.dart';
 import 'package:skill_swap/shared/bloc/get_users_cubit/users_cubit.dart';
 
 import '../../../../shared/bloc/get_bookings_cubit/get_bookings_cubit.dart';
+import '../../../../shared/dependency_injection/injection.dart';
 import '../../../../shared/helper/home_controller.dart';
 import '../../notification/screens/notification_screen.dart';
 import '../pages/recommended_view_all.dart';
@@ -15,7 +16,6 @@ import '../widgets/custom_header.dart';
 import '../widgets/recommended_section.dart';
 import '../widgets/section_header.dart';
 import '../widgets/top_users_section.dart';
-import '../widgets/unreal_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -64,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (state is MyProfileLoaded) {
                     name = state.profile.name ?? name;
                     id = state.profile.id ?? id;
+
                     if (state.profile.userImage?.secureUrl?.isNotEmpty ==
                         true) {
                       avatarPath = state.profile.userImage!.secureUrl!;
@@ -103,69 +104,55 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: EdgeInsets.all(screenWidth * 0.04),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: controller.showGameFirst.value
-                        ? [
-                            GameSection(),
-                            SizedBox(height: screenHeight * 0.03),
-                            SectionHeader(
-                              sectionTitle: 'top_users'.tr,
-                              onTop: () {
-                                Get.to(BlocProvider.value(
-                                  value: context.read<UsersCubit>(),
-                                  child: TopUsersViewAll(),
-                                ));
-                              },
+                    children: [
+                      if (controller.showGameFirst.value) ...[
+                        GameSection(),
+                        SizedBox(height: screenHeight * 0.03),
+                      ],
+                      SectionHeader(
+                        sectionTitle: 'top_users'.tr,
+                        onTop: () {
+                          Get.to(
+                            BlocProvider(
+                              create: (_) =>
+                                  sl<UsersCubit>()..fetchUsers(reset: true),
+                              child: TopUsersViewAll(),
                             ),
-                            SizedBox(height: screenHeight * 0.01),
-                            TopUsersSection(),
-                            SizedBox(height: screenHeight * 0.03),
-                            NextSessionSection(),
-                            SizedBox(height: screenHeight * 0.03),
-                            SectionHeader(
-                              sectionTitle: 'recommended_for_you'.tr,
-                              onTop: () {
-                                Get.to(BlocProvider.value(
-                                  value: context.read<UsersCubit>(),
-                                  child: RecommendedViewAll(),
-                                ));
-                              },
-                            ),
-                            SizedBox(height: screenHeight * 0.01),
-                            RecommendedSection(),
-                            SizedBox(height: screenHeight * 0.01),
-                            UnrealExperienceCard(),
-                          ]
-                        : [
-                            SectionHeader(
-                              sectionTitle: 'top_users'.tr,
-                              onTop: () {
-                                Get.to(BlocProvider.value(
-                                  value: context.read<UsersCubit>(),
-                                  child: TopUsersViewAll(),
-                                ));
-                              },
-                            ),
-                            SizedBox(height: screenHeight * 0.01),
-                            TopUsersSection(),
-                            SizedBox(height: screenHeight * 0.03),
-                            NextSessionSection(),
-                            SizedBox(height: screenHeight * 0.03),
-                            SectionHeader(
-                              sectionTitle: 'recommended_for_you'.tr,
-                              onTop: () {
-                                Get.to(BlocProvider.value(
-                                  value: context.read<UsersCubit>(),
-                                  child: RecommendedViewAll(),
-                                ));
-                              },
-                            ),
-                            SizedBox(height: screenHeight * 0.01),
-                            RecommendedSection(),
-                            SizedBox(height: screenHeight * 0.01),
-                            // UnrealExperienceCard(),
-                            // SizedBox(height: screenHeight * 0.03),
-                            GameSection(),
-                          ],
+                          );
+                        },
+                      ),
+                      SizedBox(height: screenHeight * 0.01),
+                      TopUsersSection(),
+                      SizedBox(height: screenHeight * 0.03),
+                      NextSessionSection(),
+                      SizedBox(height: screenHeight * 0.03),
+                      BlocBuilder<MyProfileCubit, MyProfileState>(
+                        builder: (context, state) {
+                          String track = '';
+
+                          if (state is MyProfileLoaded) {
+                            track = state.profile.track.name ?? '';
+                          }
+
+                          return SectionHeader(
+                            sectionTitle: 'recommended_for_you'.tr,
+                            onTop: () {
+                              Get.to(
+                                RecommendedViewAll(track: track),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                      SizedBox(height: screenHeight * 0.01),
+                      RecommendedSection(),
+                      SizedBox(height: screenHeight * 0.01),
+                      // UnrealExperienceCard(),
+                      if (!controller.showGameFirst.value) ...[
+                        SizedBox(height: screenHeight * 0.03),
+                        GameSection(),
+                      ],
+                    ],
                   ),
                 ),
               ),

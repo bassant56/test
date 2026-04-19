@@ -42,12 +42,14 @@ class ProfileHeader extends StatelessWidget {
         String imagePath = '';
         int freeHours = 0;
         int helpHours = 0;
+        int rate = 0;
 
         if (state is MyProfileLoaded) {
           final profile = state.profile;
 
           name = profile.name.isNotEmpty ? profile.name : "User";
           imagePath = profile.userImage.secureUrl;
+          rate = profile.rate;
           freeHours = profile.freeHours;
           helpHours = profile.helpTotalHours;
         }
@@ -97,12 +99,12 @@ class ProfileHeader extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Row(
+                            Row(
                               children: [
                                 Icon(Icons.star,
                                     color: Colors.yellow, size: 16),
                                 SizedBox(width: 4),
-                                Text('4.9',
+                                Text("$rate",
                                     style: TextStyle(color: Colors.white)),
                               ],
                             ),

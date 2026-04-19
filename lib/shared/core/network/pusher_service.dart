@@ -1,153 +1,192 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:pusher_client/pusher_client.dart';
 
-/// Singleton service for Pusher real-time connections.
-/// Handles subscribing to private chat channels and user channels.
+import 'package:pusher_channels_flutter/pusher_channels_flutter.dart';
+
 class PusherService {
   static const String _appKey = 'e3ac92c762aaed1a23ae';
   static const String _cluster = 'mt1';
 
-  PusherClient? _pusherClient;
-  final Map<String, Channel> _subscribedChannels = {};
+  final PusherChannelsFlutter _pusher = PusherChannelsFlutter.getInstance();
+
+  final Map<String, bool> _subscribedChannels = {};
   String? _currentUserId;
 
-  // Callbacks
-  void Function(Map<String, dynamic> data)? onNewMessage;
-  void Function(Map<String, dynamic> data)? onChatListUpdated;
+  final StreamController<Map<String, dynamic>> _messageController =
+      StreamController<Map<String, dynamic>>.broadcast();
 
-  bool get isConnected => _pusherClient != null;
+  Stream<Map<String, dynamic>> get messageStream => _messageController.stream;
 
-  /// Initialize and connect to Pusher
+  bool _isConnected = false;
+  bool _isConnecting = false;
+
+  final List<String> _pendingSubscriptions = [];
+  Completer<void>? _connectionCompleter;
+
+  // ================= INIT =================
+
   Future<void> init({required String userId}) async {
-    if (_pusherClient != null) {
-      return; // Already initialized
-    }
+    if (_isConnected || _isConnecting) return;
+
+    _isConnecting = true;
     _currentUserId = userId;
+    _connectionCompleter = Completer<void>();
 
     try {
-      _pusherClient = PusherClient(
-        _appKey,
-        PusherOptions(
-          cluster: _cluster,
-          encrypted: true,
-        ),
-        autoConnect: false,
-        enableLogging: false,
+      await _pusher.init(
+        apiKey: _appKey,
+        cluster: _cluster,
+        onConnectionStateChange: (current, previous) {
+          print("🔌 Connection: $current");
+        },
+        onError: (message, code, error) {
+          print("❌ Pusher error: $message");
+        },
+        onEvent: (event) {
+          _handleEvent(event);
+        },
       );
 
-      _pusherClient!.onConnectionStateChange((state) {
-        print('🔌 [Pusher] Connection state: ${state?.currentState}');
-      });
+      await _pusher.connect();
 
-      _pusherClient!.onConnectionError((error) {
-        print('❌ [Pusher] Connection error: ${error?.message}');
-        // Auto reconnect is handled by pusher_client internally
-      });
+      _isConnected = true;
+      _isConnecting = false;
 
-      await _pusherClient!.connect();
-
-      // Subscribe to user channel for chat list updates
       _subscribeToUserChannel(userId);
+
+      await _processPendingSubscriptions();
+
+      if (!_connectionCompleter!.isCompleted) {
+        _connectionCompleter!.complete();
+      }
+
+      print("✅ Pusher connected");
     } catch (e) {
-      print('❌ [Pusher] Init error: $e');
+      _isConnecting = false;
+      print("❌ Pusher init failed $e");
     }
   }
 
-  /// Subscribe to user-level channel for new chat notifications
-  void _subscribeToUserChannel(String userId) {
-    final channelName = 'user-$userId';
-    if (_subscribedChannels.containsKey(channelName)) return;
-
-    try {
-      final channel = _pusherClient!.subscribe(channelName);
-
-      channel.bind('new-message', (event) {
-        _handleEvent(event);
-      });
-
-      channel.bind('message.sent', (event) {
-        _handleEvent(event);
-      });
-
-      _subscribedChannels[channelName] = channel;
-      print('📡 [Pusher] Subscribed to $channelName');
-    } catch (e) {
-      print('❌ [Pusher] Subscribe error ($channelName): $e');
-    }
+  Future<void> get whenConnected async {
+    if (_isConnected) return;
+    await _connectionCompleter?.future;
   }
 
-  /// Subscribe to a specific private chat channel
-  void subscribeToChatChannel(String chatId) {
-    final channelName = 'private-chat-$chatId';
+  // ================= USER CHANNEL =================
+
+  void _subscribeToUserChannel(String userId) async {
+    final channelName = "user-$userId";
+
     if (_subscribedChannels.containsKey(channelName)) return;
 
-    if (_pusherClient == null) {
-      print('⚠️ [Pusher] Not initialized, cannot subscribe to $channelName');
+    await _pusher.subscribe(channelName: channelName);
+
+    _subscribedChannels[channelName] = true;
+
+    print("📡 Subscribed to $channelName");
+  }
+
+  // ================= CHAT CHANNEL =================
+
+  Future<void> subscribeToChat({
+    required String chatId,
+  }) async {
+    final channelName = chatId;
+
+    if (_subscribedChannels.containsKey(channelName)) return;
+
+    if (!_isConnected) {
+      if (!_pendingSubscriptions.contains(channelName)) {
+        _pendingSubscriptions.add(channelName);
+      }
       return;
     }
 
-    try {
-      final channel = _pusherClient!.subscribe(channelName);
+    await _pusher.subscribe(channelName: channelName);
 
-      channel.bind('new-message', (event) {
-        _handleEvent(event);
-      });
+    _subscribedChannels[channelName] = true;
 
-      channel.bind('message.sent', (event) {
-        _handleEvent(event);
-      });
-
-      _subscribedChannels[channelName] = channel;
-      print('📡 [Pusher] Subscribed to $channelName');
-    } catch (e) {
-      print('❌ [Pusher] Subscribe error ($channelName): $e');
-    }
+    print("📡 Subscribed to chat $channelName");
   }
 
-  /// Unsubscribe from a specific chat channel
-  void unsubscribeFromChatChannel(String chatId) {
-    final channelName = 'private-chat-$chatId';
+  Future<void> unsubscribeFromChat(String chatId) async {
+    final channelName = chatId;
+
+    _pendingSubscriptions.remove(channelName);
+
     if (_subscribedChannels.containsKey(channelName)) {
-      try {
-        _pusherClient?.unsubscribe(channelName);
-        _subscribedChannels.remove(channelName);
-        print('📡 [Pusher] Unsubscribed from $channelName');
-      } catch (e) {
-        print('❌ [Pusher] Unsubscribe error ($channelName): $e');
-      }
+      await _pusher.unsubscribe(channelName: channelName);
+
+      _subscribedChannels.remove(channelName);
+
+      print("📡 Unsubscribed from $channelName");
     }
   }
 
-  void _handleEvent(PusherEvent? event) {
-    if (event?.data == null) return;
+  Future<void> _processPendingSubscriptions() async {
+    final pending = List<String>.from(_pendingSubscriptions);
+
+    _pendingSubscriptions.clear();
+
+    for (final channelName in pending) {
+      if (_subscribedChannels.containsKey(channelName)) continue;
+
+      await _pusher.subscribe(channelName: channelName);
+
+      _subscribedChannels[channelName] = true;
+
+      print("📡 Subscribed (queued) $channelName");
+    }
+  }
+
+  // ================= EVENTS =================
+
+  void _handleEvent(PusherEvent event) {
+    if (event.data == null) return;
+
+    // Forward receive_message, message_edited, and message_deleted events
+    final supportedEvents = [
+      'receive_message',
+      'message_edited',
+      'message_deleted',
+      'messages_read'
+    ];
+    if (!supportedEvents.contains(event.eventName)) return;
+
     try {
-      final data = jsonDecode(event!.data!) as Map<String, dynamic>;
-      print(
-          '📨 [Pusher] Event received: ${event.eventName} on ${event.channelName}');
+      final data = jsonDecode(event.data!);
 
-      // Notify message listeners
-      onNewMessage?.call(data);
-      // Also notify chat list to update
-      onChatListUpdated?.call(data);
+      data["_pusherChannel"] = event.channelName;
+      data["_eventType"] = event.eventName;
+
+      _messageController.add(data);
+
+      print("📨 ${event.eventName} from ${event.channelName}");
     } catch (e) {
-      print('❌ [Pusher] Parse event error: $e');
+      print("❌ parse error $e");
     }
   }
 
-  /// Disconnect and clean up
+  // ================= DISCONNECT =================
+
   Future<void> disconnect() async {
-    for (final channelName in _subscribedChannels.keys.toList()) {
-      try {
-        _pusherClient?.unsubscribe(channelName);
-      } catch (_) {}
+    for (final channel in _subscribedChannels.keys) {
+      await _pusher.unsubscribe(channelName: channel);
     }
+
     _subscribedChannels.clear();
-    _pusherClient?.disconnect();
-    _pusherClient = null;
-    _currentUserId = null;
-    onNewMessage = null;
-    onChatListUpdated = null;
-    print('🔌 [Pusher] Disconnected');
+
+    await _pusher.disconnect();
+
+    _isConnected = false;
+    _isConnecting = false;
+
+    print("🔌 Pusher disconnected");
+  }
+
+  void dispose() {
+    _messageController.close();
   }
 }
+
+final pusherService = PusherService();

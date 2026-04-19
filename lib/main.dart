@@ -1,10 +1,13 @@
 import 'package:device_preview/device_preview.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_gemini/flutter_gemini.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
-import 'package:hive_flutter/adapters.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+// Project
+import 'package:skill_swap/shared/bloc/get_profile_cubit/my_profile_cubit.dart';
 import 'package:skill_swap/shared/common_ui/screen_manager/screen_manager.dart';
 import 'package:skill_swap/shared/core/localization/app_translation.dart';
 import 'package:skill_swap/shared/core/localization/language_controller.dart';
@@ -14,9 +17,7 @@ import 'package:skill_swap/shared/core/theme/theme_controller.dart';
 import 'package:skill_swap/shared/data/quiz/quiz_controller.dart';
 import 'package:skill_swap/shared/dependency_injection/injection.dart';
 import 'package:skill_swap/shared/helper/local_storage.dart';
-import 'package:skill_swap/shared/core/network/pusher_service.dart';
 
-import 'desktop/presentation/common/desktop_scaffold.dart';
 import 'desktop/presentation/common/desktop_screen_manager.dart';
 import 'desktop/presentation/sign/screens/sign_in_screen.dart';
 import 'mobile/presentation/onboarding_screen/screens/onboarding.dart';
@@ -25,33 +26,57 @@ import 'mobile/presentation/sign/screens/sign_in_screen.dart';
 final GlobalKey<DesktopScreenManagerState> desktopKey =
     GlobalKey<DesktopScreenManagerState>();
 
+// ==========================
+// Firebase Background
+// ==========================
+// @pragma('vm:entry-point')
+// Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
+//   if (!kIsWeb && Platform.isAndroid) {
+//     await Firebase.initializeApp();
+//   }
+// }
+
+// ==========================
+// MAIN
+// ==========================
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Gemini Initialization
+  // Gemini
   try {
     Gemini.init(apiKey: QuizController.apiKey);
-    print("Gemini initialized with API key");
-  } catch (e) {
-    print("Failed to initialize Gemini: $e");
-  }
+  } catch (_) {}
 
-  // Hive & Storage Initialization
+  // Local storage
   await Hive.initFlutter();
   await Hive.openBox('appBox');
   await initDependencies();
   await GetStorage.init();
 
+  final userId = await LocalStorage.getUserId();
+  const userName = 'User';
+
+  // ==========================
+  // ANDROID ONLY SERVICES
+  // ==========================
+  //if (!kIsWeb && Platform.isAndroid) {
+  //await Firebase.initializeApp();
+
+//    FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
+
+  // await NotificationService.init();
+
+  // await ZegoUIKitPrebuiltCallInvitationService().init(
+  //   appID: LiveKeys.appId,
+  //   appSign: LiveKeys.appSign,
+  //   userID: userId ?? '',
+  //   userName: userName,
+  //   plugins: [ZegoUIKitSignalingPlugin()],
+  // );
+  //}
+
   final isOnboardingSeen = await LocalStorage.isOnboardingSeen();
   final isLogged = await LocalStorage.isLoggedIn();
-
-  // Initialize Pusher for logged-in users
-  if (isLogged) {
-    final userId = await LocalStorage.getUserId();
-    if (userId != null) {
-      sl<PusherService>().init(userId: userId);
-    }
-  }
 
   Widget startScreen;
 
@@ -62,29 +87,32 @@ void main() async {
   } else {
     startScreen = LayoutBuilder(
       builder: (context, constraints) {
-        if (kIsWeb) {
-          return ScreenManager();
-        }
-        if (constraints.maxWidth >= 800) {
-          // Desktop or large screen
+        if (kIsWeb) return ScreenManager();
+
+        final width = MediaQuery.of(context).size.width;
+
+        if (width >= 800) {
           return SignInDesktop();
         }
-        return ScreenManager(); // Mobile
+
+        return ScreenManager();
       },
     );
   }
 
   Get.put(ThemeController()..loadSavedTheme());
 
-  // Run App with Device Preview
   runApp(
     DevicePreview(
-      enabled: true, // خليها false للـ release
+      enabled: kDebugMode, // 🔥 مهم جدًا
       builder: (context) => MyApp(startScreen: startScreen),
     ),
   );
 }
 
+// ==========================
+// APP ROOT
+// ==========================
 class MyApp extends StatelessWidget {
   final Widget startScreen;
 
@@ -92,24 +120,31 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final LanguageController langController = Get.put(LanguageController());
+    final langController = Get.put(LanguageController());
 
     return GetBuilder<ThemeController>(
       builder: (controller) {
-        return GetMaterialApp(
-          useInheritedMediaQuery: true,
-          // مهم للـ Device Preview
-          builder: DevicePreview.appBuilder,
-          // مهم للـ Device Preview
-          title: 'SkillSwap',
-          debugShowCheckedModeBanner: false,
-          theme: lightTheme,
-          darkTheme: darkTheme,
-          themeMode: controller.themeMode,
-          translations: AppTranslation(),
-          locale: langController.initialLanguage,
-          fallbackLocale: const Locale("en", "US"),
-          home: startScreen,
+        return MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) => sl<MyProfileCubit>()..fetchMyProfile(),
+            ),
+          ],
+          child: GetMaterialApp(
+            useInheritedMediaQuery: true,
+            builder: (context, child) {
+              return DevicePreview.appBuilder(context, child);
+            },
+            title: 'SkillSwap',
+            debugShowCheckedModeBanner: false,
+            theme: lightTheme,
+            darkTheme: darkTheme,
+            themeMode: controller.themeMode,
+            translations: AppTranslation(),
+            locale: langController.initialLanguage,
+            fallbackLocale: const Locale("en", "US"),
+            home: startScreen,
+          ),
         );
       },
     );

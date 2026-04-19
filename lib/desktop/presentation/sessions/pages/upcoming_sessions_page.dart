@@ -4,6 +4,7 @@ import 'package:skill_swap/desktop/presentation/sessions/widgets/session_card.da
 
 import '../../../../shared/bloc/get_bookings_cubit/get_bookings_cubit.dart';
 import '../../../../shared/bloc/get_bookings_cubit/get_bookings_state.dart';
+import '../../../../shared/core/theme/app_palette.dart';
 
 class UpcomingSessionsPage extends StatelessWidget {
   const UpcomingSessionsPage({super.key});
@@ -13,7 +14,10 @@ class UpcomingSessionsPage extends StatelessWidget {
     return BlocBuilder<GetBookingsCubit, GetBookingsState>(
       builder: (context, state) {
         if (state is GetBookingsLoading) {
-          return const Center(child: CircularProgressIndicator());
+          return Center(
+              child: CircularProgressIndicator(
+            color: AppPalette.primary,
+          ));
         }
 
         if (state is GetBookingsError) {

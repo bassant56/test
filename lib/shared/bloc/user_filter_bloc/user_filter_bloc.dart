@@ -10,25 +10,27 @@ class UserFilterBloc extends Bloc<UserFilterEvent, UserFilterState> {
   final int limit;
 
   int _currentPage = 1;
-  bool _isLastPage = false;
   bool _isLoadingMore = false;
 
   int get currentPage => _currentPage;
 
-  UserFilterBloc(
-      {required this.userRepository,
-      required List<UserModel> allUsers,
-      this.limit = 10,
-      int initialPage = 1})
-      : _currentPage = initialPage,
+  UserFilterBloc({
+    required this.userRepository,
+    required List<UserModel> allUsers,
+    this.limit = 10,
+    int initialPage = 1,
+  })  : _currentPage = initialPage,
         super(UserFilterState(filteredList: allUsers)) {
     on<SearchUserEvent>((event, emit) async {
       if (_isLoadingMore) return;
 
-      emit(state.copyWith(isLoading: true));
+      emit(state.copyWith(
+        isLoading: true,
+        filteredList: [],
+        isLastPage: false,
+      ));
 
       _currentPage = 1;
-      _isLastPage = false;
 
       final users = await userRepository.searchUsers(
         query: event.query,
@@ -36,19 +38,25 @@ class UserFilterBloc extends Bloc<UserFilterEvent, UserFilterState> {
         limit: limit,
       );
 
+      final isLastPage = users.isEmpty || users.length < limit;
+
       emit(state.copyWith(
         filteredList: users,
         isLoading: false,
+        isLastPage: isLastPage,
       ));
     });
 
     on<ApplyFiltersEvent>((event, emit) async {
       if (_isLoadingMore) return;
 
-      emit(state.copyWith(isLoading: true));
+      emit(state.copyWith(
+        isLoading: true,
+        filteredList: [],
+        isLastPage: false,
+      ));
 
       _currentPage = 1;
-      _isLastPage = false;
 
       final users = await userRepository.filterUsers(
         role: event.role,
@@ -60,9 +68,12 @@ class UserFilterBloc extends Bloc<UserFilterEvent, UserFilterState> {
         limit: limit,
       );
 
+      final isLastPage = users.isEmpty || users.length < limit;
+
       emit(state.copyWith(
         filteredList: users,
         isLoading: false,
+        isLastPage: isLastPage,
         minPrice: event.minPrice ?? state.minPrice,
         maxPrice: event.maxPrice ?? state.maxPrice,
         selectedRate: event.minRate?.toInt(),
@@ -74,10 +85,13 @@ class UserFilterBloc extends Bloc<UserFilterEvent, UserFilterState> {
     on<SortUserEvent>((event, emit) async {
       if (_isLoadingMore) return;
 
-      emit(state.copyWith(isLoading: true));
+      emit(state.copyWith(
+        isLoading: true,
+        filteredList: [],
+        isLastPage: false,
+      ));
 
       _currentPage = 1;
-      _isLastPage = false;
 
       final users = await userRepository.sortUsers(
         query: _mapSortType(event.type),
@@ -85,38 +99,49 @@ class UserFilterBloc extends Bloc<UserFilterEvent, UserFilterState> {
         limit: limit,
       );
 
+      final isLastPage = users.isEmpty || users.length < limit;
+
       emit(state.copyWith(
         filteredList: users,
         isLoading: false,
+        isLastPage: isLastPage,
       ));
     });
 
     on<ResetFiltersEvent>((event, emit) async {
       if (_isLoadingMore) return;
 
-      emit(state.copyWith(isLoading: true));
+      emit(state.copyWith(
+        isLoading: true,
+        filteredList: [],
+        isLastPage: false,
+      ));
 
       _currentPage = 1;
-      _isLastPage = false;
 
       final users =
           await userRepository.getAllUsers(page: _currentPage, limit: limit);
 
-      emit(UserFilterState(filteredList: users));
+      final isLastPage = users.isEmpty || users.length < limit;
+
+      emit(state.copyWith(
+        filteredList: users,
+        isLoading: false,
+        isLastPage: isLastPage,
+      ));
     });
 
     on<LoadMoreUsersEvent>((event, emit) async {
-      if (state.isLastPage || state.isLoadingMore) return;
+      if (state.isLastPage || _isLoadingMore) return;
+
+      _isLoadingMore = true;
 
       emit(state.copyWith(isLoadingMore: true));
 
-      final nextPage = event.page;
-      final limit = event.limit;
-
+      final nextPage = _currentPage + 1;
       List<UserModel> newUsers = [];
 
       if (event.query != null && event.query!.isNotEmpty) {
-        // Search
         newUsers = await userRepository.searchUsers(
           query: event.query!,
           page: nextPage,
@@ -127,7 +152,6 @@ class UserFilterBloc extends Bloc<UserFilterEvent, UserFilterState> {
           event.minRate != null ||
           event.minPrice != null ||
           event.maxPrice != null) {
-        // Filter
         newUsers = await userRepository.filterUsers(
           role: event.role,
           track: event.track,
@@ -138,18 +162,26 @@ class UserFilterBloc extends Bloc<UserFilterEvent, UserFilterState> {
           limit: limit,
         );
       } else {
-        // Load all
         newUsers = await userRepository.getAllUsers(
           page: nextPage,
           limit: limit,
         );
       }
 
-      final lastPage = newUsers.length < limit;
+      final isLastPage = newUsers.isEmpty || newUsers.length < limit;
+
+      _currentPage = nextPage;
+
+      final allUsers = [...state.filteredList, ...newUsers];
+
+      // إزالة التكرار
+      final uniqueUsers = {for (var u in allUsers) u.id: u}.values.toList();
+
+      _isLoadingMore = false;
 
       emit(state.copyWith(
-        filteredList: [...state.filteredList, ...newUsers],
-        isLastPage: lastPage,
+        filteredList: uniqueUsers,
+        isLastPage: isLastPage,
         isLoadingMore: false,
       ));
     });

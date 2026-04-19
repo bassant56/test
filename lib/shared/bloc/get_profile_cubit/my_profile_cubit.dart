@@ -12,30 +12,41 @@ class MyProfileCubit extends Cubit<MyProfileState> {
   MyProfileCubit(this.repository) : super(MyProfileInitial());
 
   void fetchMyProfile() async {
+    if (isClosed) return;
     emit(MyProfileLoading());
 
     try {
       final myProfile = await repository.getMyProfile();
+      if (isClosed) return;
       emit(MyProfileLoaded(myProfile));
     } catch (e) {
+      if (isClosed) return;
+      emit(MyProfileError(e.toString()));
+    }
+  }
+
+  /// ✅ FIXED REFRESH
+  Future<void> refreshProfile() async {
+    if (isClosed) return;
+
+    emit(MyProfileLoading());
+
+    try {
+      final myProfile = await repository.getMyProfile();
+      if (isClosed) return;
+
+      emit(MyProfileLoaded(myProfile));
+    } catch (e) {
+      if (isClosed) return;
       emit(MyProfileError(e.toString()));
     }
   }
 
   void setProfile(MyProfile profile) {
-    emit(MyProfileLoaded(profile));
+    if (!isClosed) emit(MyProfileLoaded(profile));
   }
 
-  /// Clears the current profile state and resets to initial.
-  /// Call this during logout to avoid old data persisting.
   void clearProfile() {
-    emit(MyProfileInitial());
-  }
-
-  /// Refreshes the profile by clearing first then fetching new data.
-  /// Optional: Use this after login if you want a clean refresh.
-  void refreshProfile() async {
-    clearProfile(); // Clean first
-    fetchMyProfile(); // Then fetch new
+    if (!isClosed) emit(MyProfileInitial());
   }
 }

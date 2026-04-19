@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../shared/core/theme/app_palette.dart';
 import '../../../shared/data/quiz/quiz_controller.dart';
 import 'quiz_screen.dart';
 
@@ -25,7 +26,7 @@ class QuizDetailsScreen extends StatelessWidget {
           icon: Icon(
             Icons.arrow_back,
             color: Theme.of(context).textTheme.bodyLarge!.color,
-            size: screenWidth * 0.06, // حجم الأيقونة نسبي
+            size: screenWidth * 0.06,
           ),
           onPressed: () => Get.back(),
         ),
@@ -194,7 +195,7 @@ class QuizDetailsScreen extends StatelessWidget {
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0XFF0D035F),
+                    backgroundColor: AppPalette.primary,
                     padding:
                         EdgeInsets.symmetric(vertical: screenHeight * 0.02),
                     shape: RoundedRectangleBorder(

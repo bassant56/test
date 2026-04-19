@@ -37,6 +37,19 @@ class UserRepositoryImpl extends UserRepository {
     return _excludeMyAccountAndAdmin(response.data.users);
   }
 
+  Future<List<UserModel>> getUsersWithoutAdminOnly({
+    required int page,
+    int limit = 10,
+  }) async {
+    final response = await api.getAllUsers(page, limit);
+
+    final users = response.data.users;
+
+    return users.where((user) {
+      return user.role?.toLowerCase() != "admin";
+    }).toList();
+  }
+
   @override
   Future<MyProfile> getMyProfile() async {
     final response = await api.getMyProfile();
@@ -184,6 +197,18 @@ class UserRepositoryImpl extends UserRepository {
       return UpdateProfileFailure(error: serverMessage);
     } catch (e) {
       return UpdateProfileFailure(error: e.toString());
+    }
+  }
+
+  @override
+  Future<String> requestMentor() async {
+    try {
+      final response = await api.requestMentor();
+      return response['message'];
+    } on DioException catch (e) {
+      return _getServerErrorMessage(e);
+    } catch (e) {
+      return e.toString();
     }
   }
 }

@@ -13,7 +13,7 @@ ChangePasswordSuccessResponse _$ChangePasswordSuccessResponseFromJson(
     );
 
 Map<String, dynamic> _$ChangePasswordSuccessResponseToJson(
-        ChangePasswordSuccessResponse instance) =>
+    ChangePasswordSuccessResponse instance) =>
     <String, dynamic>{
       'message': instance.message,
     };

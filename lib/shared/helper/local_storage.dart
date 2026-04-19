@@ -71,10 +71,10 @@ class LocalStorage {
     await box.delete(_userIdKey);
   }
 
-  static Future<void> saveUser(MyProfile user) async {
-    final box = await Hive.openBox(_box);
-    await box.put(_userKey, user.toJson());
-  }
+  // static Future<void> saveUser(MyProfile user) async {
+  //   final box = await Hive.openBox(_box);
+  //   await box.put(_userKey, user.toJson());
+  // }
 
   static Future<MyProfile?> getUser() async {
     final box = await Hive.openBox(_box);

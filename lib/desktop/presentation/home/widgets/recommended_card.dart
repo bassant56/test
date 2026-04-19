@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-
-import '../../book_session/screens/profile_mentor.dart';
 
 class RecommendedCard extends StatelessWidget {
   final String? id;
   final String? image;
   final String? name;
   final String? track;
-  final int? rating;
+  final double? rating;
   final double? width;
   final double? imageHeight;
   final bool isLoading;

@@ -19,6 +19,10 @@
     <!-- ⚡ تحسين أداء المكالمة -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!--Notification-->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+
     <application
         android:label="skill_swap"
         android:name="${applicationName}"
@@ -37,6 +41,10 @@
             <meta-data
                 android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme" />
+
+            <meta-data
+                android:name="com.google.firebase.messaging.default_notification_icon"
+                android:resource="@mipmap/ic_launcher" />
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

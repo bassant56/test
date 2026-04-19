@@ -7,9 +7,9 @@ class MentorCard extends StatelessWidget {
   final String image;
   final String name;
   final String role;
-  final int rate;
+  final double rate;
   final int hours;
-  final double price;
+  final int price;
   final String track;
   final List<Skill> skills;
   final String responseTime;
@@ -67,7 +67,7 @@ class MentorCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            name,
+                            "$name • $track",
                             style: Theme.of(context).textTheme.titleMedium,
                             overflow: TextOverflow.ellipsis,
                           ),

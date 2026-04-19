@@ -7,7 +7,7 @@ class MentorCard extends StatelessWidget {
   final String image;
   final String name;
   final String role;
-  final int rate;
+  final double rate;
   final int hours;
   final double price;
   final String track;

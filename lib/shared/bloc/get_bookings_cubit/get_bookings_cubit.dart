@@ -6,6 +6,7 @@ import 'package:skill_swap/shared/domain/repositories/booking_repository.dart';
 import '../../../mobile/presentation/home/models/next_session.dart';
 import '../../../mobile/presentation/notification/models/notification_model.dart';
 import '../../../mobile/presentation/sessions/models/session.dart';
+import '../../data/models/get_booking/booking.dart';
 import '../../helper/local_storage.dart';
 import 'get_bookings_state.dart';
 
@@ -13,6 +14,23 @@ class GetBookingsCubit extends Cubit<GetBookingsState> {
   final BookingRepository bookingRepository;
 
   GetBookingsCubit(this.bookingRepository) : super(GetBookingsInitial());
+
+  Future<List<GetBookingModel>> fetchAcceptedBookingsRaw() async {
+    try {
+      final response = await bookingRepository.getAllBookings("all");
+
+      print("=== ALL bookings from API ===");
+      for (var b in response.bookings) {
+        print(
+            "date=${b.date} | time=${b.time} | status=${b.status} | instructorId=${b.instructorId.id}");
+      }
+
+      return response.bookings;
+    } catch (e) {
+      print("Error: $e");
+      return [];
+    }
+  }
 
   Future<void> fetchAllBookings(String status) async {
     emit(GetBookingsLoading());
@@ -38,17 +56,19 @@ class GetBookingsCubit extends Cubit<GetBookingsState> {
             : booking.status;
 
         return SessionModel(
-          sessionId: booking.id,
-          instructorId: otherUser.id,
-          name: otherUser.name,
-          role: otherUser.role,
-          image: otherUser.userImage,
-          dateTime: dateTime,
-          price: booking.price,
-          status: displayStatus,
-          rawStatus: displayStatus,
-          timeAgo: booking.createdAt,
-        );
+            sessionId: booking.id,
+            bookingCode: booking.bookingCode,
+            userId: otherUser.id,
+            userName: otherUser.name,
+            userRole: otherUser.role,
+            userImage: otherUser.userImage.secureUrl,
+            dateTime: dateTime,
+            duration: booking.durationMins,
+            price: booking.price,
+            status: displayStatus,
+            rawStatus: displayStatus,
+            timeAgo: booking.createdAt,
+            isStudent: isMeSender);
       }).toList();
 
       emit(GetBookingsLoaded(bookings: sessions));
@@ -163,9 +183,12 @@ class GetBookingsCubit extends Cubit<GetBookingsState> {
         final isRelated = booking.studentId.id == currentUserId ||
             booking.instructorId.id == currentUserId;
 
-        final isUpcoming = dateTime.isAfter(now);
+        final duration = booking.durationMins ?? 0;
+        final endTime = dateTime.add(Duration(minutes: duration));
 
-        return isToday && isRelated && isUpcoming;
+        final isNotFinished = now.isBefore(endTime);
+
+        return isToday && isRelated && isNotFinished;
       }).map((booking) {
         final dateTime = DateTime(
           booking.date.year,
@@ -181,20 +204,15 @@ class GetBookingsCubit extends Cubit<GetBookingsState> {
         final diff = dateTime.difference(now);
 
         return NextSession(
-          image: "assets/images/people_images/Ahmed Ibrahim.png",
           name: otherUser.name,
+          sessionTime: dateTime,
           dateTime: "Today, ${DateFormat('h:mm a').format(dateTime)}",
-          duration: "${booking.durationMins ?? 1}h",
-          startsIn: diff.inMinutes < 60
-              ? "Starts in ${diff.inMinutes}m"
-              : "Starts in ${diff.inHours}h",
+          duration: "${booking.durationMins ?? 1} min",
           isMentor: isMentor,
-          remainingMinutes: diff.inMinutes,
         );
       }).toList();
 
-      sessions.sort((a, b) => a.remainingMinutes.compareTo(b.remainingMinutes));
-
+      sessions.sort((a, b) => a.sessionTime.compareTo(b.sessionTime));
       emit(GetTodaySessionsLoaded(sessions: sessions));
     } catch (e) {
       emit(GetBookingsError(message: e.toString()));
@@ -207,5 +225,35 @@ class GetBookingsCubit extends Cubit<GetBookingsState> {
     if (diff.inMinutes < 60) return "${diff.inMinutes}m ago";
     if (diff.inHours < 24) return "${diff.inHours}h ago";
     return "${diff.inDays}d ago";
+  }
+
+  void updateBookingStatus(String sessionId, String newStatus) {
+    if (state is GetBookingsLoaded) {
+      final current = state as GetBookingsLoaded;
+
+      final updated = current.bookings.map((s) {
+        if (s.sessionId.toString() == sessionId) {
+          return s.copyWith(
+            status: newStatus,
+            rawStatus: newStatus,
+          );
+        }
+        return s;
+      }).toList();
+
+      emit(GetBookingsLoaded(bookings: updated));
+    }
+  }
+
+  void removeBooking(String sessionId) {
+    if (state is GetBookingsLoaded) {
+      final current = state as GetBookingsLoaded;
+
+      final updated = current.bookings
+          .where((s) => s.sessionId.toString() != sessionId)
+          .toList();
+
+      emit(GetBookingsLoaded(bookings: updated));
+    }
   }
 }
