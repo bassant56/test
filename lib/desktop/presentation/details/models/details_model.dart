@@ -1,5 +1,5 @@
 class SessionModel {
-  final int mentorId;
+  final String mentorId;
   final String mentorName;
   final String mentorTrack;
   final String mentorImage;

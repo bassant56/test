@@ -1,3 +1,7 @@
+import 'package:skill_swap/shared/data/models/logout/logout_response.dart';
+
+import '../../data/models/complete_profile/complete_profile_request.dart';
+import '../../data/models/complete_profile/complete_profile_response.dart';
 import '../../data/models/login/login_request.dart';
 import '../../data/models/login/login_response.dart';
 import '../../data/models/register/register_request.dart';
@@ -6,9 +10,9 @@ import '../../data/models/reset_password/reset_password_request.dart';
 import '../../data/models/reset_password/reset_password_response.dart';
 import '../../data/models/send_code/send_code_request.dart';
 import '../../data/models/send_code/send_code_response.dart';
+import '../../data/models/track/track_model.dart';
 import '../../data/models/verify_code/verify_code_request.dart';
 import '../../data/models/verify_code/verify_code_response.dart';
-import '../../data/models/delete_account/delete_account_response.dart';
 
 abstract class AuthRepository {
   Future<RegisterResponse> register(RegisterRequest request);
@@ -21,11 +25,14 @@ abstract class AuthRepository {
 
   Future<ResetPasswordResponse> resetPassword(ResetPasswordRequest request);
 
-  Future<void> logout();
+  Future<LogoutResponse> logout();
 
-  Future<DeleteAccountResponse> deleteAccount();
-
-  Future<void> verifyActivation(String code);
+  Future<void> verifyActivation(String code, String email);
 
   Future<void> resendActivation(String email);
+
+  Future<CompleteProfileResponse> completeProfile(
+      CompleteProfileRequest request);
+
+  Future<List<TrackModel>> fetchTracks();
 }

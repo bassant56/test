@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 
+import '../../../../mobile/presentation/sign/screens/sign_in_screen.dart';
 import '../../../../shared/bloc/delete_account_bloc/delete_account_bloc.dart';
 import '../../../../shared/bloc/delete_account_bloc/delete_account_event.dart';
 import '../../../../shared/bloc/delete_account_bloc/delete_account_state.dart';
 import '../../../../shared/dependency_injection/injection.dart';
-import '../../sign/screens/sign_in_screen.dart';
 import 'info_field.dart';
 
 class AccountActionsSection extends StatelessWidget {
@@ -14,12 +14,6 @@ class AccountActionsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-
-    final horizontalPadding = screenWidth * 0.04;
-    final verticalPadding = screenHeight * 0.02;
-
     return BlocProvider(
       create: (_) => sl<DeleteAccountBloc>(),
       child: BlocListener<DeleteAccountBloc, DeleteAccountState>(
@@ -39,15 +33,12 @@ class AccountActionsSection extends StatelessWidget {
           builder: (context, state) {
             return Container(
               decoration: boxDecoration(),
-              padding: EdgeInsets.symmetric(
-                horizontal: horizontalPadding,
-                vertical: verticalPadding,
-              ),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SectionTitle("Account Actions"),
-                  SizedBox(height: screenHeight * 0.01),
+                  const SizedBox(height: 8),
                   state is DeleteAccountLoading
                       ? const Center(child: CircularProgressIndicator())
                       : OutlinedButton.icon(

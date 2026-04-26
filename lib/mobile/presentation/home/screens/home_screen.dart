@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
+import 'package:skill_swap/mobile/presentation/game_part/game_section.dart';
+import 'package:skill_swap/mobile/presentation/home/widgets/next_session_section.dart';
+import 'package:skill_swap/shared/bloc/get_profile_cubit/my_profile_cubit.dart';
+import 'package:skill_swap/shared/bloc/get_users_cubit/users_cubit.dart';
 
-import '../../../../shared/constants/strings.dart';
-import '../../../../shared/data/models/user/user_model.dart';
-import '../../../../shared/helper/local_storage.dart';
+import '../../../../shared/bloc/get_bookings_cubit/get_bookings_cubit.dart';
+import '../../../../shared/dependency_injection/injection.dart';
+import '../../../../shared/helper/home_controller.dart';
 import '../../notification/screens/notification_screen.dart';
-import '../pages/next_session_view_all.dart';
 import '../pages/recommended_view_all.dart';
 import '../pages/top_users_view_all.dart';
 import '../widgets/custom_header.dart';
-import '../widgets/next_session_card.dart';
-import '../widgets/recommended_card.dart';
+import '../widgets/recommended_section.dart';
 import '../widgets/section_header.dart';
-import '../widgets/top_user_card.dart';
-import '../widgets/unreal_card.dart';
+import '../widgets/top_users_section.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,15 +25,24 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  UserModel? user;
+  final HomeController controller = Get.put(HomeController());
 
-  Future<void> loadLocalUser() async {
-    final localUser = await LocalStorage.getUser();
-    if (mounted && localUser != null) {
-      setState(() {
-        user = localUser;
-      });
-    }
+  final ScrollController _topUsersController = ScrollController();
+  final ScrollController _recommendedController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+
+    context.read<MyProfileCubit>().fetchMyProfile();
+    context.read<GetBookingsCubit>().fetchTodayNextSessions();
+  }
+
+  @override
+  void dispose() {
+    _topUsersController.dispose();
+    _recommendedController.dispose();
+    super.dispose();
   }
 
   @override
@@ -44,13 +55,31 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Column(
             children: [
-              CustomHeader(
-                name: user?.name != null ? 'Hi, ${user!.name}' : 'Hi, Kemo',
-                subtitle: 'keep_learning'.tr,
-                avatarPath: user?.imagePath ?? '',
-                onIcon1: () {},
-                onIcon2: () {
-                  Get.to(NotificationsScreen());
+              BlocBuilder<MyProfileCubit, MyProfileState>(
+                builder: (context, state) {
+                  String id = "";
+                  String name = "User";
+                  String avatarPath = 'assets/images/placeholder.png';
+
+                  if (state is MyProfileLoaded) {
+                    name = state.profile.name ?? name;
+                    id = state.profile.id ?? id;
+
+                    if (state.profile.userImage?.secureUrl?.isNotEmpty ==
+                        true) {
+                      avatarPath = state.profile.userImage!.secureUrl!;
+                    }
+                  }
+
+                  return CustomHeader(
+                    name: 'Hi, $name',
+                    subtitle: 'keep_learning'.tr,
+                    avatarPath: avatarPath,
+                    onIcon1: () {},
+                    onIcon2: () {
+                      Get.to(() => const NotificationsScreen());
+                    },
+                  );
                 },
               ),
             ],
@@ -76,93 +105,53 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      /// Top Users
+                      if (controller.showGameFirst.value) ...[
+                        GameSection(),
+                        SizedBox(height: screenHeight * 0.03),
+                      ],
                       SectionHeader(
                         sectionTitle: 'top_users'.tr,
                         onTop: () {
-                          Get.to(TopUsersViewAll());
-                        },
-                      ),
-                      SizedBox(height: screenHeight * 0.01),
-                      SizedBox(
-                        height: screenHeight * 0.18,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: AppData.topUsers.length,
-                          separatorBuilder: (_, __) =>
-                              SizedBox(width: screenWidth * 0.04),
-                          itemBuilder: (context, index) {
-                            final u = AppData.topUsers[index];
-                            return TopUserCard(
-                              id: u.id,
-                              image: u.image,
-                              name: u.name,
-                              track: u.track,
-                              hours: u.hours,
-                            );
-                          },
-                        ),
-                      ),
-
-                      SizedBox(height: screenHeight * 0.03),
-
-                      /// Next Session
-                      SectionHeader(
-                        sectionTitle: 'your_next_session'.tr,
-                        onTop: () {
-                          Get.to(NextSessionViewAll());
-                        },
-                      ),
-                      SizedBox(height: screenHeight * 0.01),
-                      ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: AppData.nextSessions.length,
-                        separatorBuilder: (_, __) =>
-                            SizedBox(height: screenHeight * 0.01),
-                        itemBuilder: (context, index) {
-                          final s = AppData.nextSessions[index];
-                          return NextSessionCard(
-                            name: s.name,
-                            duration: s.duration,
-                            dateTime: s.dateTime,
-                            startsIn: s.startsIn,
-                            isMentor: s.isMentor,
+                          Get.to(
+                            BlocProvider(
+                              create: (_) =>
+                                  sl<UsersCubit>()..fetchUsers(reset: true),
+                              child: TopUsersViewAll(),
+                            ),
                           );
                         },
                       ),
-
+                      SizedBox(height: screenHeight * 0.01),
+                      TopUsersSection(),
                       SizedBox(height: screenHeight * 0.03),
+                      NextSessionSection(),
+                      SizedBox(height: screenHeight * 0.03),
+                      BlocBuilder<MyProfileCubit, MyProfileState>(
+                        builder: (context, state) {
+                          String track = '';
 
-                      /// Recommended
-                      SectionHeader(
-                        sectionTitle: 'recommended_for_you'.tr,
-                        onTop: () {
-                          Get.to(RecommendedViewAll());
+                          if (state is MyProfileLoaded) {
+                            track = state.profile.track.name ?? '';
+                          }
+
+                          return SectionHeader(
+                            sectionTitle: 'recommended_for_you'.tr,
+                            onTop: () {
+                              Get.to(
+                                RecommendedViewAll(track: track),
+                              );
+                            },
+                          );
                         },
                       ),
                       SizedBox(height: screenHeight * 0.01),
-                      SizedBox(
-                        height: screenHeight * 0.21,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: AppData.recommendedMentors.length,
-                          separatorBuilder: (_, __) =>
-                              SizedBox(width: screenWidth * 0.04),
-                          itemBuilder: (context, index) {
-                            final m = AppData.recommendedMentors[index];
-                            return RecommendedCard(
-                              id: m.id,
-                              image: m.image,
-                              name: m.name,
-                              track: m.track,
-                              rating: m.stars,
-                            );
-                          },
-                        ),
-                      ),
+                      RecommendedSection(),
                       SizedBox(height: screenHeight * 0.01),
-                      UnrealExperienceCard()
+                      // UnrealExperienceCard(),
+                      if (!controller.showGameFirst.value) ...[
+                        SizedBox(height: screenHeight * 0.03),
+                        GameSection(),
+                      ],
                     ],
                   ),
                 ),

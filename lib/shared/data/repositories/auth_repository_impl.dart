@@ -1,10 +1,13 @@
 import 'package:dio/dio.dart';
 
 import '../../domain/repositories/auth_repository.dart';
-import '../models/delete_account/delete_account_response.dart';
+import '../../helper/local_storage.dart';
+import '../models/complete_profile/complete_profile_request.dart';
+import '../models/complete_profile/complete_profile_response.dart';
 import '../models/login/login_error_response.dart';
 import '../models/login/login_request.dart';
 import '../models/login/login_response.dart';
+import '../models/logout/logout_response.dart';
 import '../models/register/register_error_response.dart';
 import '../models/register/register_request.dart';
 import '../models/register/register_response.dart';
@@ -14,28 +17,17 @@ import '../models/reset_password/reset_password_response.dart';
 import '../models/send_code/send_code_error_response.dart';
 import '../models/send_code/send_code_request.dart';
 import '../models/send_code/send_code_response.dart';
+import '../models/track/track_model.dart';
 import '../models/verify_code/verify_code_error_response.dart';
 import '../models/verify_code/verify_code_request.dart';
 import '../models/verify_code/verify_code_response.dart';
-import '../../helper/local_storage.dart';
-import '../web_services/auth_api.dart';
+import '../web_services/auth/auth_api.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthApi api;
   final Dio dio;
 
   AuthRepositoryImpl({required this.api, required this.dio});
-
-  @override
-  Future<void> logout() async {
-    try {
-      await api.logout();
-    } catch (_) {
-      // Even if the API call fails, clear tokens locally
-    } finally {
-      await LocalStorage.clearAllTokens();
-    }
-  }
 
   String _getServerErrorMessage(DioException e) {
     try {
@@ -160,25 +152,23 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<DeleteAccountResponse> deleteAccount() async {
+  Future<void> verifyActivation(String code, String email) async {
     try {
-      await api.deleteAccount();
-      await LocalStorage.clearAllTokens();
-      return DeleteAccountSuccess();
+      final trimmedCode = code.trim();
+      final body = {
+        'activationCode': trimmedCode,
+        'email': email.trim(),
+      };
+      print('🔵 [verifyActivation] Sending body: $body');
+      final response = await api.verifyActivation(body);
+      print('🟢 [verifyActivation] Response: $response');
     } on DioException catch (e) {
-      return DeleteAccountFailure(_getServerErrorMessage(e));
-    } catch (e) {
-      return DeleteAccountFailure(e.toString());
-    }
-  }
-
-  @override
-  Future<void> verifyActivation(String code) async {
-    try {
-      await api.verifyActivation({'activation_code': code});
-    } on DioException catch (e) {
+      print(
+          '🔴 [verifyActivation] DioException status: ${e.response?.statusCode}');
+      print('🔴 [verifyActivation] DioException data: ${e.response?.data}');
       throw _getServerErrorMessage(e);
     } catch (e) {
+      print('🔴 [verifyActivation] Unexpected error: $e');
       throw e.toString();
     }
   }
@@ -191,6 +181,82 @@ class AuthRepositoryImpl implements AuthRepository {
       throw _getServerErrorMessage(e);
     } catch (e) {
       throw e.toString();
+    }
+  }
+
+  @override
+  Future<CompleteProfileResponse> completeProfile(
+      CompleteProfileRequest request) async {
+    try {
+      final token = await LocalStorage.getToken();
+      print('🔵 [completeProfile] Token present: ${token != null}');
+      print(
+          '🔵 [completeProfile] Token: ${token != null ? '${token.substring(0, 20)}...' : 'NULL'}');
+      print('🔵 [completeProfile] Request body: ${request.toJson()}');
+
+      final response = await api.completeProfile(request);
+      print('🟢 [completeProfile] Response: $response');
+      final message = response is Map && response['message'] != null
+          ? response['message'].toString()
+          : 'Profile completed successfully';
+      return CompleteProfileSuccess(message);
+    } on DioException catch (e) {
+      print(
+          '🔴 [completeProfile] DioException status: ${e.response?.statusCode}');
+      print('🔴 [completeProfile] DioException data: ${e.response?.data}');
+      print('🔴 [completeProfile] Request URL: ${e.requestOptions.uri}');
+      print(
+          '🔴 [completeProfile] Request headers: ${e.requestOptions.headers}');
+      return CompleteProfileFailure(_getServerErrorMessage(e));
+    } catch (e) {
+      print('🔴 [completeProfile] Unexpected error: $e');
+      return CompleteProfileFailure(e.toString());
+    }
+  }
+
+  @override
+  Future<List<TrackModel>> fetchTracks() async {
+    try {
+      final response = await api.getTracks();
+      print('🟢 [fetchTracks] Response: $response');
+
+      if (response is List) {
+        return response
+            .map((e) => TrackModel.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+
+      // If response is a Map with a 'tracks' key
+      if (response is Map && response['tracks'] is List) {
+        return (response['tracks'] as List)
+            .map((e) => TrackModel.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+
+      return [];
+    } on DioException catch (e) {
+      print('🔴 [fetchTracks] DioException: ${e.response?.data}');
+      throw _getServerErrorMessage(e);
+    } catch (e) {
+      print('🔴 [fetchTracks] Unexpected error: $e');
+      throw e.toString();
+    }
+  }
+
+  @override
+  Future<LogoutResponse> logout() async {
+    try {
+      final response = await api.logout();
+
+      if (response.message == "User Logout Successfully") {
+        await LocalStorage.clearAllTokens();
+        return LogoutSuccess(success: response.message);
+      } else {
+        return LogoutFailure(error: response.message);
+      }
+    } on DioException catch (e) {
+      final errorMessage = _getServerErrorMessage(e);
+      return LogoutFailure(error: errorMessage);
     }
   }
 }

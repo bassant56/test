@@ -1,21 +1,27 @@
 import 'package:flutter/material.dart';
+
 import 'app_palette.dart';
 
 final ThemeData darkTheme = ThemeData(
   brightness: Brightness.dark,
-
   scaffoldBackgroundColor: AppPalette.darkBackground,
   primaryColor: AppPalette.darkPrimary,
-
   cardColor: AppPalette.darkCard,
   dividerColor: AppPalette.darkBorder,
-
+  colorScheme: ColorScheme.dark(
+    primary: AppPalette.darkPrimary,
+    primaryContainer: AppPalette.darkPrimary.withOpacity(0.25),
+    onPrimaryContainer: Colors.white,
+    surfaceVariant: AppPalette.darkSurface,
+    onSurfaceVariant: AppPalette.darkTextSecondary,
+    outline: AppPalette.darkBorder,
+    outlineVariant: AppPalette.darkBorder.withOpacity(0.6),
+  ),
   appBarTheme: const AppBarTheme(
     backgroundColor: AppPalette.darkBackground,
     foregroundColor: AppPalette.darkTextPrimary,
     elevation: 0,
   ),
-
   textTheme: const TextTheme(
     bodyLarge: TextStyle(
       color: AppPalette.darkTextPrimary,
@@ -39,7 +45,6 @@ final ThemeData darkTheme = ThemeData(
       fontWeight: FontWeight.w600,
     ),
   ),
-
   inputDecorationTheme: InputDecorationTheme(
     filled: true,
     fillColor: AppPalette.darkSurface,

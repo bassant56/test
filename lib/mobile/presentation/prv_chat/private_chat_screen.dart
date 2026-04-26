@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
+import 'package:skill_swap/mobile/presentation/prv_chat/prv_message_bubble.dart';
 
-import 'message_model.dart';
+import '../../../shared/bloc/public_chat/public_chat_messages_cubit.dart';
+import '../../../shared/bloc/public_chat/public_chat_messages_state.dart';
+import '../../../shared/common_ui/edit_preview_bar.dart';
+import '../../../shared/common_ui/reply_preview_bar.dart';
+import '../../../shared/common_ui/swipeable_message.dart';
+import '../../../shared/core/theme/app_palette.dart';
+import '../../../shared/data/models/public_chat/get_history_messages.dart';
 
 class PrivateChatScreen extends StatefulWidget {
-  final String currentUserId;
-  final String otherUserId;
-  final String otherUserName;
+  final String chatId;
+  final String partnerName;
+  final String partnerId;
+  final String? partnerImage;
 
   const PrivateChatScreen({
     super.key,
-    required this.currentUserId,
-    required this.otherUserId,
-    required this.otherUserName,
+    required this.chatId,
+    required this.partnerId,
+    required this.partnerName,
+    this.partnerImage,
   });
 
   @override
@@ -20,35 +30,24 @@ class PrivateChatScreen extends StatefulWidget {
 }
 
 class _PrivateChatScreenState extends State<PrivateChatScreen> {
+  late PublicChatMessagesCubit _chatCubit;
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _messageKeys = {};
+  String? _highlightedMessageId;
 
-  static Map<String, List<Message>> privateChats = {};
-
-  String get chatId {
-    final ids = [widget.currentUserId, widget.otherUserId]..sort();
-    return ids.join("_");
+  @override
+  void initState() {
+    super.initState();
+    _chatCubit = context.read<PublicChatMessagesCubit>();
   }
 
-  List<Message> get messages => privateChats[chatId] ?? [];
-
-  void _sendMessage() {
-    if (_controller.text.trim().isEmpty) return;
-
-    privateChats.putIfAbsent(chatId, () => []);
-
-    setState(() {
-      privateChats[chatId]!.add(
-        Message(
-          senderId: widget.currentUserId,
-          text: _controller.text.trim(),
-          time: DateTime.now(),
-        ),
-      );
-    });
-
-    _controller.clear();
-    _scrollToBottom();
+  @override
+  void dispose() {
+    _controller.dispose();
+    _scrollController.dispose();
+    _chatCubit.close();
+    super.dispose();
   }
 
   void _scrollToBottom() {
@@ -63,152 +62,297 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+  void _sendMessage() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
 
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
+    context.read<PublicChatMessagesCubit>().sendMessage(text);
+    _controller.clear();
+    _scrollToBottom();
+  }
 
-    final padding = screenWidth * 0.04;
-    final avatarRadius = screenWidth * 0.06;
-    final fontSizeName = screenWidth * 0.045;
-    final fontSizeMessage = screenWidth * 0.04;
-    final fontSizeTime = screenWidth * 0.035;
-    final inputHeight = screenHeight * 0.065;
+  void _scrollToMessage(String messageId) {
+    final key = _messageKeys[messageId];
+    if (key != null && key.currentContext != null) {
+      Scrollable.ensureVisible(
+        key.currentContext!,
+        duration: const Duration(milliseconds: 300),
+        alignment: 0.5, // Center the message
+      );
+      setState(() {
+        _highlightedMessageId = messageId;
+      });
+      Future.delayed(const Duration(milliseconds: 1500), () {
+        if (mounted) {
+          setState(() {
+            _highlightedMessageId = null;
+          });
+        }
+      });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Message not available")),
+      );
+    }
+  }
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Padding(
-        padding: EdgeInsets.all(padding),
-        child: Column(
+  /// ✅ يسمح بالتعديل لمدة 15 دقيقة فقط
+  bool _canEditMessage(ChatMessage message) {
+    final difference = DateTime.now().difference(message.createdAt);
+    return difference.inMinutes <= 15;
+  }
+
+  void _showMessageOptions(BuildContext context, ChatMessage message) {
+    final isMe = message.senderId.id == _chatCubit.currentUserId;
+    final canEdit = _canEditMessage(message);
+
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Wrap(
           children: [
-            SizedBox(height: padding),
-            Row(
-              children: [
-                IconButton(
-                  icon: Icon(Icons.arrow_back, size: screenWidth * 0.06),
-                  onPressed: () {
-                    Get.back();
-                  },
-                ),
-                SizedBox(width: screenWidth * 0.04),
-                CircleAvatar(
-                  radius: avatarRadius,
-                  backgroundColor: const Color(0xFF0D035F),
-                  child: Text(
-                    widget.otherUserName[0],
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: fontSizeName,
-                    ),
-                  ),
-                ),
-                SizedBox(width: screenWidth * 0.03),
-                Text(
-                  widget.otherUserName,
-                  style: TextStyle(
-                    color: const Color(0xFF0D035F),
-                    fontWeight: FontWeight.bold,
-                    fontSize: fontSizeName,
-                  ),
-                ),
-              ],
+            ListTile(
+              leading: const Icon(Icons.reply),
+              title: const Text('Reply'),
+              onTap: () {
+                Navigator.pop(context);
+                _chatCubit.setReplyMessage(message);
+              },
             ),
-            SizedBox(height: screenHeight * 0.02),
-            Expanded(
-              child: messages.isEmpty
-                  ? Center(
-                      child: Text(
-                        "No messages yet",
-                        style: TextStyle(
-                          color: Theme.of(context).textTheme.bodyLarge!.color,
-                          fontSize: fontSizeMessage,
-                        ),
-                      ),
-                    )
-                  : ListView.builder(
-                      controller: _scrollController,
-                      padding: EdgeInsets.all(padding),
-                      itemCount: messages.length,
-                      itemBuilder: (context, index) {
-                        final message = messages[index];
-                        final isMe = message.senderId == widget.currentUserId;
-                        return _chatBubble(
-                            message, isMe, fontSizeMessage, screenWidth);
-                      },
-                    ),
-            ),
-            _messageInput(
-                screenWidth: screenWidth,
-                fontSizeMessage: fontSizeMessage,
-                inputHeight: inputHeight),
+            if (isMe && canEdit)
+              ListTile(
+                leading: const Icon(Icons.edit, color: Colors.orange),
+                title: const Text('Edit'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _chatCubit.setEditingMessage(message);
+                  _controller.text = message.content;
+                  _controller.selection = TextSelection.fromPosition(
+                    TextPosition(offset: message.content.length),
+                  );
+                },
+              ),
+            if (isMe)
+              ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: const Text('Delete'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showDeleteConfirmation(context, message);
+                },
+              ),
           ],
         ),
       ),
     );
   }
 
-  Widget _chatBubble(
-      Message message, bool isMe, double fontSizeMessage, double screenWidth) {
-    return Align(
-      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: EdgeInsets.symmetric(vertical: screenWidth * 0.015),
-        padding: EdgeInsets.all(screenWidth * 0.035),
-        decoration: BoxDecoration(
-          color: isMe ? const Color(0xFF0D035F) : const Color(0xFFF2F5F8),
-          borderRadius: BorderRadius.circular(screenWidth * 0.04),
-        ),
-        child: Text(
-          message.text,
-          style: TextStyle(
-            color: isMe ? Colors.white : const Color(0xFF0D035F),
-            fontSize: fontSizeMessage,
+  void _showDeleteConfirmation(BuildContext context, ChatMessage message) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Message'),
+        content: const Text('Are you sure you want to delete this message?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
           ),
-        ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _chatCubit.deleteMessage(message.id);
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _messageInput({
-    required double screenWidth,
-    required double fontSizeMessage,
-    required double inputHeight,
-  }) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: screenWidth * 0.02),
-      child: Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: inputHeight,
-              child: TextField(
-                controller: _controller,
-                decoration: InputDecoration(
-                  fillColor: Theme.of(context).cardColor,
-                  hintText: "Message...",
-                  hintStyle: TextStyle(
-                    color: Theme.of(context).textTheme.bodyLarge!.color,
-                    fontWeight: FontWeight.bold,
-                    fontSize: fontSizeMessage,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(screenWidth * 0.04),
-                  ),
-                ),
-              ),
+  Widget _buildMessageList(List messages) {
+    final currentUserId = _chatCubit.currentUserId;
+
+    return ListView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.all(12),
+      itemCount: messages.length,
+      itemBuilder: (context, index) {
+        final ChatMessage message = messages[index];
+        final isMe = message.senderId.id == currentUserId;
+
+        if (!_messageKeys.containsKey(message.id)) {
+          _messageKeys[message.id] = GlobalKey();
+        }
+
+        return SwipeableMessage(
+          onSwipeReply: () => _chatCubit.setReplyMessage(message),
+          child: Container(
+            key: _messageKeys[message.id],
+            child: PrvMessageBubble(
+              message: message,
+              isMe: isMe,
+              isHighlighted: _highlightedMessageId == message.id,
+              onLongPress: () => _showMessageOptions(context, message),
+              onTapReply: message.replyTo != null
+                  ? () => _scrollToMessage(message.replyTo!.id)
+                  : null,
             ),
           ),
-          SizedBox(width: screenWidth * 0.02),
-          IconButton(
-            icon: Icon(
-              Icons.send,
-              color: Theme.of(context).textTheme.bodyLarge!.color,
-              size: screenWidth * 0.07,
+        );
+      },
+    );
+  }
+
+  Widget _messageInput(PublicChatMessagesState state) {
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (state is PublicChatMessagesLoaded && state.editingMessage != null)
+            EditPreviewBar(
+              editingMessage: state.editingMessage!,
+              onCancel: () {
+                _chatCubit.clearEditing();
+                _controller.clear();
+              },
+            )
+          else if (state is PublicChatMessagesLoaded &&
+              state.replyMessage != null)
+            ReplyPreviewBar(
+              replyMessage: state.replyMessage!,
+              onCancel: () => _chatCubit.clearReply(),
             ),
-            onPressed: _sendMessage,
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    decoration: InputDecoration(
+                      hintText: "Message...",
+                      fillColor: Theme.of(context).cardColor,
+                      filled: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onSubmitted: (_) => _sendMessage(),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                IconButton(
+                  icon: Icon(Icons.send, color: AppPalette.primary),
+                  onPressed: _sendMessage,
+                )
+              ],
+            ),
+          ),
+        ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Get.back(),
+        ),
+        title: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: AppPalette.primary,
+              backgroundImage:
+                  widget.partnerImage != null && widget.partnerImage!.isNotEmpty
+                      ? NetworkImage(widget.partnerImage!)
+                      : null,
+              child: widget.partnerImage == null || widget.partnerImage!.isEmpty
+                  ? Text(
+                      widget.partnerName.isNotEmpty
+                          ? widget.partnerName[0].toUpperCase()
+                          : '?',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              widget.partnerName,
+              style: const TextStyle(
+                color: AppPalette.primary,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child:
+                BlocConsumer<PublicChatMessagesCubit, PublicChatMessagesState>(
+              listener: (context, state) {
+                if (state is PublicChatMessagesLoaded) {
+                  _scrollToBottom();
+                }
+              },
+              builder: (context, state) {
+                if (state is PublicChatMessagesLoading) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (state is PublicChatMessagesLoaded) {
+                  if (state.messages.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'No messages yet',
+                        style: TextStyle(
+                          color: Theme.of(context).textTheme.bodyLarge!.color,
+                        ),
+                      ),
+                    );
+                  }
+                  return _buildMessageList(state.messages);
+                }
+
+                if (state is PublicChatMessagesError) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Failed to load messages'),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () => context
+                              .read<PublicChatMessagesCubit>()
+                              .loadMessages(),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return const SizedBox();
+              },
+            ),
+          ),
+          BlocBuilder<PublicChatMessagesCubit, PublicChatMessagesState>(
+            builder: (context, state) {
+              return _messageInput(state);
+            },
           ),
         ],
       ),

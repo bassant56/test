@@ -1,9 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../domain/repositories/auth_repository.dart';
+
 import '../../data/models/register/register_response.dart';
+import '../../domain/repositories/auth_repository.dart';
+import '../../helper/local_storage.dart';
 import 'register_event.dart';
 import 'register_state.dart';
-import '../../helper/local_storage.dart';
 
 class RegisterBloc extends Bloc<RegisterEvent, RegisterState> {
   final AuthRepository repo;
@@ -16,6 +17,8 @@ class RegisterBloc extends Bloc<RegisterEvent, RegisterState> {
 
       switch (result) {
         case RegisterSuccess s:
+          // Save userId from register response for complete-profile flow
+          await LocalStorage.saveUserId(s.data.id);
           if (s.data.accessToken != null) {
             await LocalStorage.saveToken(s.data.accessToken!);
           }

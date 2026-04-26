@@ -8,5 +8,6 @@ class DeleteAccountSuccessState extends DeleteAccountState {}
 
 class DeleteAccountFailureState extends DeleteAccountState {
   final String message;
+
   DeleteAccountFailureState(this.message);
 }

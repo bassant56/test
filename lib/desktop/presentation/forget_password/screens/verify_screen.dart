@@ -12,6 +12,7 @@ import '../widgets/custom_auth.dart';
 
 class VerifyScreen extends StatefulWidget {
   final String email;
+
   const VerifyScreen({super.key, required this.email});
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import 'package:skill_swap/mobile/presentation/select_skills/select_track.dart';
+
 import '../../../../shared/bloc/activation_bloc/activation_bloc.dart';
 import '../../../../shared/bloc/activation_bloc/activation_event.dart';
 import '../../../../shared/bloc/activation_bloc/activation_state.dart';
@@ -12,8 +13,10 @@ import '../widgets/custom_auth.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
   final String email;
+  final String? password;
 
-  const EmailVerificationScreen({super.key, required this.email});
+  const EmailVerificationScreen(
+      {super.key, required this.email, this.password});
 
   @override
   State<EmailVerificationScreen> createState() =>
@@ -77,6 +80,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     final fontSize = screenWidth * 0.05;
 
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: BlocProvider(
         create: (context) => sl<ActivationBloc>(),
@@ -179,9 +183,10 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                             }
 
                             final code = codeDigits.join();
-                            context
-                                .read<ActivationBloc>()
-                                .add(VerifyActivation(code));
+                            context.read<ActivationBloc>().add(VerifyActivation(
+                                code: code,
+                                email: widget.email,
+                                password: widget.password));
                           },
                           bottomText: isResend
                               ? "Didn't receive the code? "
