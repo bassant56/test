@@ -39,8 +39,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
+    final screenWidth = MediaQuery
+        .of(context)
+        .size
+        .width;
+    final screenHeight = MediaQuery
+        .of(context)
+        .size
+        .height;
 
     final horizontalPadding = screenWidth * 0.05;
     final verticalPadding = screenHeight * 0.02;
@@ -53,7 +59,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       create: (context) => sl<ResetPasswordBloc>(),
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: Theme
+            .of(context)
+            .scaffoldBackgroundColor,
         appBar: const CustomAppBar(title: "Reset Password"),
         body: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
@@ -72,7 +80,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   style: TextStyle(
                     fontSize: titleFontSize,
                     fontWeight: FontWeight.bold,
-                    color: Theme.of(context).textTheme.bodyLarge!.color,
+                    color: Theme
+                        .of(context)
+                        .textTheme
+                        .bodyLarge!
+                        .color,
                   ),
                 ),
 
@@ -82,7 +94,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   "Enter your new password to continue",
                   style: TextStyle(
                     fontSize: subTitleFontSize,
-                    color: Theme.of(context).textTheme.bodyMedium!.color,
+                    color: Theme
+                        .of(context)
+                        .textTheme
+                        .bodyMedium!
+                        .color,
                   ),
                 ),
 
@@ -156,20 +172,20 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                         onPressed: isLoading
                             ? null
                             : () {
-                                if (formKey.currentState!.validate()) {
-                                  final request = ResetPasswordRequest(
-                                    email: widget.email,
-                                    forgetCode: widget.code,
-                                    password: newPasswordController.text,
-                                    confirmPassword:
-                                        confirmPasswordController.text,
-                                  );
+                          if (formKey.currentState!.validate()) {
+                            final request = ResetPasswordRequest(
+                              email: widget.email,
+                              forgetCode: widget.code,
+                              password: newPasswordController.text,
+                              confirmPassword:
+                              confirmPasswordController.text,
+                            );
 
-                                  context
-                                      .read<ResetPasswordBloc>()
-                                      .add(ConfirmSubmit(request));
-                                }
-                              },
+                            context
+                                .read<ResetPasswordBloc>()
+                                .add(ConfirmSubmit(request));
+                          }
+                        },
                       ),
                     );
                   },

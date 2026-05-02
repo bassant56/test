@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 
 import '../../../shared/core/network/pusher_service.dart';
+import '../../constants/not_type.dart';
 import '../../data/models/public_chat/common_sender.dart';
 import '../../data/models/public_chat/get_history_messages.dart';
+import '../../data/models/public_chat/message_theme.dart';
 import '../../data/models/public_chat/reply_message.dart';
+import '../../dependency_injection/injection.dart';
 import '../../domain/repositories/chat_repository.dart';
+import '../../domain/repositories/notification_repository.dart';
 import '../../helper/local_storage.dart';
 import 'public_chat_messages_state.dart';
 
@@ -32,6 +36,9 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
 
   StreamSubscription<Map<String, dynamic>>? _messageSubscription;
 
+  // ✅ Cache بيخزن آخر theme لكل sender عشان الرسائل القديمة
+  final Map<String, String> _senderThemeCache = {};
+
   PublicChatMessagesCubit({
     required this.chatRepository,
     required this.pusherService,
@@ -44,6 +51,9 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
   ChatMessage? get replyMessage => _replyMessage;
 
   ChatMessage? get editingMessage => _editingMessage;
+
+  // ✅ Getter للـ cache عشان ChatScreen يقدر يوصله
+  Map<String, String> get senderThemeCache => _senderThemeCache;
 
   // ================= HELPER =================
   PublicChatMessagesLoaded _emitLoaded() {
@@ -107,6 +117,7 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
     _hasMore = true;
     _replyMessage = null;
     _editingMessage = null;
+    _senderThemeCache.clear(); // ✅ clear الـ cache عند كل init
 
     await _messageSubscription?.cancel();
 
@@ -138,6 +149,13 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
       _hasMore = response.messages.length >= _pageLimit;
 
       _recomputeSeenFromReadBy();
+
+      // ✅ لو الـ history جابت theme في الرسائل، خزنها في الـ cache
+      for (final msg in _messages) {
+        if (msg.theme != null && msg.theme!.value.isNotEmpty) {
+          _senderThemeCache[msg.senderId.id] = msg.theme!.value;
+        }
+      }
 
       emit(PublicChatMessagesLoaded(
         messages: List.from(_messages),
@@ -176,6 +194,7 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       status: MessageStatus.sending,
+      theme: null,
       replyTo: _replyMessage != null
           ? ReplyMessage(
               id: _replyMessage!.id,
@@ -203,6 +222,8 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
     final index = _messages.indexWhere((m) => m.id == tempId);
     if (index == -1) return;
 
+    bool _notificationSent = false;
+
     try {
       final res = await chatRepository.sendMessage(
         _chatId!,
@@ -217,14 +238,33 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
       );
 
       emit(_emitLoaded());
-    } catch (e) {
-      _messages[index] = message.copyWith(
-        status: MessageStatus.failed,
-      );
 
+      if (!_notificationSent && _isPrivate && _partnerId != null) {
+        _notificationSent = true;
+        final senderName = _messages
+                .firstWhere(
+                  (m) => m.senderId.id == _currentUserId,
+                  orElse: () => _messages.first,
+                )
+                .senderId
+                .name ??
+            'Someone';
+        sl<NotificationRepository>().sendNotification(
+          receiverId: _partnerId!,
+          type: NotificationTypes.chatMessage,
+          payload: {
+            'chatId': _chatId!,
+            'senderName': senderName,
+            'messagePreview': message.content.length > 100
+                ? message.content.substring(0, 100)
+                : message.content,
+          },
+        );
+      }
+    } catch (e) {
+      _messages[index] = message.copyWith(status: MessageStatus.failed);
       emit(_emitLoaded());
 
-      // 🔥 AUTO RESEND
       Future.delayed(const Duration(seconds: 3), () {
         final i = _messages.indexWhere((m) => m.id == tempId);
         if (i != -1 && _messages[i].status == MessageStatus.failed) {
@@ -241,10 +281,7 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
 
     final message = _messages[index];
 
-    _messages[index] = message.copyWith(
-      status: MessageStatus.sending,
-    );
-
+    _messages[index] = message.copyWith(status: MessageStatus.sending);
     emit(_emitLoaded());
 
     _trySendMessage(tempId, message, replyToId);
@@ -337,6 +374,12 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
         ? data['message'] as Map<String, dynamic>
         : data;
 
+    final themeData = messageData['theme'];
+    final MessageTheme? theme =
+        themeData != null && themeData is Map<String, dynamic>
+            ? MessageTheme.fromJson(themeData)
+            : null;
+
     final messageChatId = messageData['chatId']?.toString() ?? '';
     if (messageChatId != _chatId) return;
 
@@ -355,6 +398,10 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
       } catch (_) {}
     }
 
+    if (theme != null && theme.value.isNotEmpty) {
+      _senderThemeCache[senderId] = theme.value;
+    }
+
     final newMessage = ChatMessage(
       id: messageData['id']?.toString() ?? DateTime.now().toString(),
       chatId: messageChatId,
@@ -370,6 +417,7 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       status: MessageStatus.sent,
+      theme: theme,
       v: 0,
     );
 
@@ -379,7 +427,6 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
 
       if (tempIndex != -1) {
         _messages[tempIndex] = newMessage.copyWith(status: MessageStatus.sent);
-
         emit(_emitLoaded());
       }
       return;

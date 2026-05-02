@@ -19,8 +19,8 @@ class BaseScreen extends StatelessWidget {
     final screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
-      resizeToAvoidBottomInset: true,
-      backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false, // ✅
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor, // ✅
       body: Stack(
         children: [
           Column(
@@ -30,7 +30,6 @@ class BaseScreen extends StatelessWidget {
           ),
           Positioned(
             top: screenHeight * 0.09,
-            // بدل 80
             left: 0,
             right: 0,
             bottom: 0,
@@ -40,13 +39,13 @@ class BaseScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Theme.of(context).scaffoldBackgroundColor,
                 borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(screenWidth * 0.08), // بدل 32
-                  topRight: Radius.circular(screenWidth * 0.08), // بدل 32
+                  topLeft: Radius.circular(screenWidth * 0.08),
+                  topRight: Radius.circular(screenWidth * 0.08),
                 ),
               ),
               child: child,
             ),
-          )
+          ),
         ],
       ),
     );

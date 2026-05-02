@@ -8,6 +8,7 @@ import 'package:get/get_navigation/src/extension_navigation.dart';
 import '../../common_ui/screen_manager/screen_manager.dart';
 import '../../dependency_injection/injection.dart';
 import '../../domain/repositories/notification_repository.dart';
+import '../../helper/local_storage.dart';
 
 class NotificationService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
@@ -15,46 +16,36 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
-  // ─────────────────────────────────────────────
-  // Android notification channel (must match everywhere)
-  // ─────────────────────────────────────────────
-  static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
-    'skillswap_notifications', // id
-    'SkillSwap Notifications', // name
-    description: 'Notifications for SkillSwap app',
-    importance: Importance.max,
-  );
-
   /// INIT
   static Future<void> init() async {
-    await _requestPermission();
+    print("🔥 INIT STARTED");
 
-    // Tell FCM to NOT show its own heads-up in foreground
-    // (we show them ourselves via flutter_local_notifications)
-    await _messaging.setForegroundNotificationPresentationOptions(
-      alert: false,
-      badge: false,
-      sound: false,
-    );
+    try {
+      await _requestPermission();
+      print("✅ Permission done");
+    } catch (e) {
+      print("❌ Permission error: $e");
+    }
 
-    await _initLocalNotifications();
+    try {
+      await _initLocalNotifications();
+      print("✅ Local notification init");
+    } catch (e) {
+      print("❌ Local notification error: $e");
+    }
 
-    await _registerToken();
+    try {
+      await _registerToken();
+      print("✅ Token registered");
+    } catch (e) {
+      print("❌ Token error: $e");
+    }
 
     _listenForeground();
-
     _listenClick();
-
     _listenTokenRefresh();
 
-    // Handle the case where the app was terminated and opened via
-    // a notification tap.
-    RemoteMessage? initialMessage =
-        await FirebaseMessaging.instance.getInitialMessage();
-
-    if (initialMessage != null) {
-      handleNotification(initialMessage);
-    }
+    print("🔥 INIT FINISHED");
   }
 
   /// REQUEST PERMISSION
@@ -70,29 +61,37 @@ class NotificationService {
 
   /// GET TOKEN + SEND TO BACKEND
   static Future<void> _registerToken() async {
-    String? token = await _messaging.getToken();
-
-    log("FCM TOKEN: $token");
-
-    if (token == null) return;
-
     try {
+      print("🚀 Getting FCM token...");
+
+      String? token = await FirebaseMessaging.instance.getToken();
+
+      print("🎯 TOKEN = $token");
+
+      if (token == null) {
+        print("❌ Token is NULL");
+        return;
+      }
+
+      print("📡 Sending token to backend...");
+
       await sl<NotificationRepository>().saveFcmToken(token);
-      log("FCM token sent to backend");
+
+      print("✅ Token sent successfully");
     } catch (e) {
-      log("Error sending FCM token: $e");
+      print("🔥 ERROR in token: $e");
     }
   }
 
   /// TOKEN REFRESH
   static void _listenTokenRefresh() {
     FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
-      log("New FCM TOKEN: $newToken");
+      print("New FCM TOKEN: $newToken");
 
       try {
         await sl<NotificationRepository>().saveFcmToken(newToken);
       } catch (e) {
-        log("Error updating token");
+        print("Error updating token");
       }
     });
   }
@@ -107,22 +106,16 @@ class NotificationService {
 
     await _localNotifications.initialize(
       settings: settings,
-      onDidReceiveNotificationResponse: _onNotificationTap,
+      onDidReceiveNotificationResponse: (NotificationResponse response) {
+        print("Notification clicked (local)");
+      },
     );
 
-    // Create the notification channel on Android
-    await _localNotifications
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(_channel);
-  }
-
-  /// Called when the user taps a LOCAL notification (foreground banner)
-  static void _onNotificationTap(NotificationResponse response) {
-    log("Local notification tapped – payload: ${response.payload}");
-
-    final String type = response.payload ?? "";
-    _navigateByType(type);
+    const AndroidNotificationChannel channel = AndroidNotificationChannel(
+      'channel_id',
+      'General Notifications',
+      importance: Importance.max,
+    );
   }
 
   /// FOREGROUND
@@ -132,61 +125,71 @@ class NotificationService {
       log("NOTIFICATION: ${message.notification}");
       log("DATA: ${message.data}");
 
+      // Don't show notification if the current user is the sender
+      final senderId = message.data['senderId'] ?? message.data['sender_id'] ?? '';
+      final currentUserId = LocalStorage.getUserId() ?? '';
+      if (senderId.toString().isNotEmpty &&
+          currentUserId.isNotEmpty &&
+          senderId.toString() == currentUserId) {
+        log("Skipping notification — sent by current user");
+        return;
+      }
+
       _showLocalNotification(message);
     });
   }
 
-  /// CLICK LISTENER (background → opened via tap)
+  /// CLICK LISTENER
   static void _listenClick() {
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      log("Notification clicked (background)");
+      log("Notification clicked");
 
       handleNotification(message);
     });
   }
 
-  /// SHOW LOCAL NOTIFICATION (heads-up banner while in foreground)
+  /// SHOW LOCAL NOTIFICATION
   static Future<void> _showLocalNotification(RemoteMessage message) async {
-    AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      _channel.id,
-      _channel.name,
-      channelDescription: _channel.description,
+    const AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+      "channel_id",
+      "General Notifications",
       importance: Importance.max,
       priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
     );
 
-    NotificationDetails details =
+    const NotificationDetails details =
         NotificationDetails(android: androidDetails);
 
+    final title = message.notification?.title ??
+        message.data["title"] ??
+        "SkillSwap"; // ✅
+    final body = message.notification?.body ?? message.data["body"] ?? ""; // ✅
+
     await _localNotifications.show(
-      id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title: message.notification?.title ?? "SkillSwap",
-      body: message.notification?.body ?? "",
+      id: DateTime.now().millisecondsSinceEpoch % 2147483647,
+      title: title,
+      body: body,
       notificationDetails: details,
       payload: message.data["type"] ?? "",
     );
   }
 
-  /// HANDLE NOTIFICATION NAVIGATION (from RemoteMessage)
+  /// HANDLE NOTIFICATION NAVIGATION
   static void handleNotification(RemoteMessage message) {
     String type = message.data["type"] ?? "";
-    _navigateByType(type);
-  }
 
-  /// Central navigation logic (shared between local-tap and FCM-tap)
-  static void _navigateByType(String type) {
     switch (type) {
       case "chat_message":
-        log("Open Chat");
-        // TODO: navigate to the specific chat screen if needed
+        String chatId = message.data["chat_id"] ?? "";
+        log("Open Chat: $chatId");
         break;
 
       case "request_accepted":
-        log("Open Requests Screen (Accepted)");
+        log("Open Requests Screen");
         Get.offAll(() => ScreenManager(
               initialIndex: 3,
-              initialSessionTab: 0, // Accepted
+              initialSessionTab: 0,
             ));
         break;
 
@@ -195,35 +198,35 @@ class NotificationService {
         break;
 
       case "session_reminder":
-        log("Open Session Screen (reminder)");
+        log("Open Session Screen");
         break;
 
       case "session_started":
-        log("Open Session Screen (started)");
+        log("Open Session Screen");
         break;
 
       case "rating_request":
-        log("Open Session Screen (rating)");
+        log("Open Session Screen");
         break;
 
       case "new_booking":
-        log("Open Session Screen (new booking)");
+        log("Open Session Screen");
         Get.offAll(() => ScreenManager(
               initialIndex: 3,
-              initialSessionTab: 2, // Requests
+              initialSessionTab: 2,
             ));
         break;
 
       case "booking_cancelled":
-        log("Booking cancelled");
+        log("Open Session Screen");
         break;
 
       default:
-        log("Unknown notification type: $type");
+        log("Unknown notification type");
     }
   }
 
-  /// LOGOUT – delete token from backend
+  /// LOGOUT
   static Future<void> deleteToken() async {
     try {
       await sl<NotificationRepository>().deleteFcmToken();

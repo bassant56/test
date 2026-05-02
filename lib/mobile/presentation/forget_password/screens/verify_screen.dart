@@ -75,7 +75,9 @@ class _VerifyScreenState extends State<VerifyScreen> {
       ],
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: Theme
+            .of(context)
+            .scaffoldBackgroundColor,
         body: BlocConsumer<VerifyCodeBloc, VerifyCodeState>(
           listener: (context, state) {
             if (state is VerifyCodeFailureState) {
@@ -101,60 +103,65 @@ class _VerifyScreenState extends State<VerifyScreen> {
                   physics: const BouncingScrollPhysics(),
                   child: ConstrainedBox(
                     constraints:
-                        BoxConstraints(minHeight: constraints.maxHeight),
+                    BoxConstraints(minHeight: constraints.maxHeight),
                     child: IntrinsicHeight(
                       child: CustomAuth(
                         title: 'Verify Your Email',
                         subTitle:
-                            'Enter the 6-digit code sent to ${widget.email}.',
+                        'Enter the 6-digit code sent to ${widget.email}.',
                         childWidget: Column(
                           children: [
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: List.generate(
                                 6,
-                                (index) => Container(
-                                  width: 45,
-                                  height: 50,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: Colors.transparent,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border:
+                                    (index) =>
+                                    Container(
+                                      width: 45,
+                                      height: 50,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: Colors.transparent,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border:
                                         Border.all(color: Color(0xFFE6E7FF)),
-                                  ),
-                                  child: TextField(
-                                    focusNode: focusNodes[index],
-                                    textAlign: TextAlign.center,
-                                    maxLength: 1,
-                                    keyboardType: TextInputType.number,
-                                    style: TextStyle(
-                                        fontSize: 20, color: Colors.black),
-                                    decoration: InputDecoration(
-                                      counterText: "",
-                                      border: InputBorder.none,
+                                      ),
+                                      child: TextField(
+                                        focusNode: focusNodes[index],
+                                        textAlign: TextAlign.center,
+                                        maxLength: 1,
+                                        keyboardType: TextInputType.number,
+                                        style: TextStyle(
+                                            fontSize: 20, color: Colors.black),
+                                        decoration: InputDecoration(
+                                          counterText: "",
+                                          border: InputBorder.none,
+                                        ),
+                                        onChanged: (value) {
+                                          if (value.isNotEmpty) {
+                                            codeDigits[index] = value;
+
+                                            if (index < 5) {
+                                              FocusScope
+                                                  .of(context)
+                                                  .requestFocus(
+                                                  focusNodes[index + 1]);
+                                            } else {
+                                              FocusScope.of(context).unfocus();
+                                            }
+                                          } else {
+                                            codeDigits[index] = "";
+
+                                            if (index > 0) {
+                                              FocusScope
+                                                  .of(context)
+                                                  .requestFocus(
+                                                  focusNodes[index - 1]);
+                                            }
+                                          }
+                                        },
+                                      ),
                                     ),
-                                    onChanged: (value) {
-                                      if (value.isNotEmpty) {
-                                        codeDigits[index] = value;
-
-                                        if (index < 5) {
-                                          FocusScope.of(context).requestFocus(
-                                              focusNodes[index + 1]);
-                                        } else {
-                                          FocusScope.of(context).unfocus();
-                                        }
-                                      } else {
-                                        codeDigits[index] = "";
-
-                                        if (index > 0) {
-                                          FocusScope.of(context).requestFocus(
-                                              focusNodes[index - 1]);
-                                        }
-                                      }
-                                    },
-                                  ),
-                                ),
                               ),
                             ),
                             if (codeError != null)
@@ -174,39 +181,39 @@ class _VerifyScreenState extends State<VerifyScreen> {
                         onPressed: state is VerifyCodeLoading
                             ? null
                             : () {
-                                if (codeDigits
-                                    .any((digit) => digit.isEmpty)) {
-                                  setState(() {
-                                    codeError =
-                                        "Please enter all 6 digits";
-                                  });
-                                  return;
-                                }
+                          if (codeDigits
+                              .any((digit) => digit.isEmpty)) {
+                            setState(() {
+                              codeError =
+                              "Please enter all 6 digits";
+                            });
+                            return;
+                          }
 
-                                final code = codeDigits.join();
+                          final code = codeDigits.join();
 
-                                context.read<VerifyCodeBloc>().add(
-                                      SubmitVerify(
-                                        widget.email,
-                                        code,
-                                      ),
-                                    );
-                              },
+                          context.read<VerifyCodeBloc>().add(
+                            SubmitVerify(
+                              widget.email,
+                              code,
+                            ),
+                          );
+                        },
                         bottomText: isResend
                             ? "Didn't receive the code? "
                             : "Resend code in $timerText",
                         bottomActionText: isResend ? 'Resend' : '',
                         onBottomTap: isResend
                             ? () {
-                                setState(() {
-                                  isResend = false;
-                                  secondsRemaining = 900; // 15 دقيقة
-                                });
-                                startTimer();
-                                context
-                                    .read<SendCodeBloc>()
-                                    .add(ResendCode(widget.email));
-                              }
+                          setState(() {
+                            isResend = false;
+                            secondsRemaining = 900; // 15 دقيقة
+                          });
+                          startTimer();
+                          context
+                              .read<SendCodeBloc>()
+                              .add(ResendCode(widget.email));
+                        }
                             : () {},
                       ),
                     ),
