@@ -254,6 +254,7 @@ class PublicChatMessagesCubit extends Cubit<PublicChatMessagesState> {
           type: NotificationTypes.chatMessage,
           payload: {
             'chatId': _chatId!,
+            'senderId': _currentUserId!,
             'senderName': senderName,
             'messagePreview': message.content.length > 100
                 ? message.content.substring(0, 100)
