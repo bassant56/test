@@ -15,8 +15,7 @@ class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
 
   @override
-  State<ChangePasswordScreen> createState() =>
-      _ChangePasswordScreenState();
+  State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
 }
 
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
@@ -185,17 +184,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                 });
 
                                 if (formKey.currentState!.validate()) {
-                                  context
-                                      .read<ChangePasswordBloc>()
-                                      .add(
+                                  context.read<ChangePasswordBloc>().add(
                                         ConfirmSubmit(
                                           ChangePasswordRequest(
-                                            oldPassword:
-                                                oldPasswordController.text
-                                                    .trim(),
-                                            newPassword:
-                                                newPasswordController.text
-                                                    .trim(),
+                                            oldPassword: oldPasswordController
+                                                .text
+                                                .trim(),
+                                            newPassword: newPasswordController
+                                                .text
+                                                .trim(),
                                             confirmPassword:
                                                 confirmPasswordController.text
                                                     .trim(),
@@ -211,12 +208,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       /// FORGET PASSWORD
                       Center(
                         child: TextButton(
-                          onPressed: () =>
-                              Get.to(() => ForgetPassword()),
+                          onPressed: () => Get.to(() => ForgetPassword()),
                           child: Text(
                             "Forget Old Password?",
-                            style:
-                                TextStyle(fontSize: subtitleFontSize),
+                            style: TextStyle(fontSize: subtitleFontSize),
                           ),
                         ),
                       ),

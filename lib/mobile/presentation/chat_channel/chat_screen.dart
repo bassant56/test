@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import 'package:skill_swap/shared/bloc/get_profile_cubit/my_profile_cubit.dart';
 
+import '../../../shared/bloc/public_chat/message_search_cubit.dart';
+import '../../../shared/bloc/public_chat/message_search_state.dart';
 import '../../../shared/bloc/public_chat/public_chat_messages_cubit.dart';
 import '../../../shared/bloc/public_chat/public_chat_messages_state.dart';
 import '../../../shared/bloc/store_cubit/purchase_cubit.dart';
@@ -12,8 +16,6 @@ import '../../../shared/common_ui/swipeable_message.dart';
 import '../../../shared/core/theme/app_palette.dart';
 import '../../../shared/data/models/public_chat/get_history_messages.dart';
 import '../../../shared/dependency_injection/injection.dart';
-import '../../../shared/bloc/public_chat/message_search_cubit.dart';
-import '../../../shared/bloc/public_chat/message_search_state.dart';
 import 'chat_theme_page.dart';
 import 'message_bubble.dart';
 
@@ -33,17 +35,18 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   late PublicChatMessagesCubit _chatCubit;
+  late MessageSearchCubit _searchCubit;
 
   final TextEditingController _controller = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  late MessageSearchCubit _searchCubit;
 
   bool _isSearching = false;
+  String? _highlightedMessageId;
+  Timer? _debounce;
 
   final Map<String, GlobalKey> _messageKeys = {};
-
-  String? _highlightedMessageId;
+  final Map<String, int> _messageIndexMap = {};
 
   @override
   void initState() {
@@ -51,6 +54,17 @@ class _ChatScreenState extends State<ChatScreen> {
     _chatCubit = sl<PublicChatMessagesCubit>();
     _searchCubit = sl<MessageSearchCubit>();
     _chatCubit.init(widget.chatId, isPrivate: false);
+
+    // ✅ scroll listener للـ load more
+    _scrollController.addListener(_onScroll);
+  }
+
+  // ✅ لما يوصل لأعلى الـ list يحمل صفحة أقدم
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels <= 150) {
+      _chatCubit.loadMoreMessages();
+    }
   }
 
   bool _canEditMessage(ChatMessage message) {
@@ -87,22 +101,34 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  // ✅ scroll to message باستخدام GlobalKey بدل index * 80
   void _scrollToMessage(String messageId) {
     final key = _messageKeys[messageId];
-    if (key != null && key.currentContext != null) {
-      Scrollable.ensureVisible(
-        key.currentContext!,
-        duration: const Duration(milliseconds: 300),
-        alignment: 0.5,
-      );
+    if (key == null) return;
 
-      setState(() => _highlightedMessageId = messageId);
+    final context = key.currentContext;
+    if (context == null) return;
 
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        if (mounted) {
-          setState(() => _highlightedMessageId = null);
-        }
-      });
+    Scrollable.ensureVisible(
+      context,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeInOut,
+      alignment: 0.3,
+    );
+
+    setState(() => _highlightedMessageId = messageId);
+
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _highlightedMessageId = null);
+    });
+  }
+
+  // ✅ حمّل صفحات لحد ما نلاقي الرسالة
+  Future<void> _loadUntilMessageFound(String messageId) async {
+    while (!_messageIndexMap.containsKey(messageId) && _chatCubit.hasMore) {
+      await _chatCubit.loadMoreMessages();
+      // استنى الـ state يتحدث والـ ListView يعمل build
+      await Future.delayed(const Duration(milliseconds: 400));
     }
   }
 
@@ -167,44 +193,52 @@ class _ChatScreenState extends State<ChatScreen> {
               Navigator.pop(ctx);
               _chatCubit.deleteMessage(message.id);
             },
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: Colors.red),
-            ),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
     );
   }
 
-  bool _isSameSender(ChatMessage a, ChatMessage b) {
-    return a.senderId.id == b.senderId.id;
-  }
+  bool _isSameSender(ChatMessage a, ChatMessage b) =>
+      a.senderId.id == b.senderId.id;
 
   bool _isFirstInGroup(List<ChatMessage> messages, int index) {
     if (index == 0) return true;
-
     return !_isSameSender(messages[index], messages[index - 1]);
   }
 
   bool _isLastInGroup(List<ChatMessage> messages, int index) {
     if (index == messages.length - 1) return true;
-
     return !_isSameSender(messages[index], messages[index + 1]);
   }
 
-  Widget _buildMessageList(List<ChatMessage> messages, String? myActiveTheme) {
+  Widget _buildMessageList(
+      List<ChatMessage> messages, String? myActiveTheme, bool isLoadingMore) {
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.all(12),
-      itemCount: messages.length,
+      // ✅ item إضافي فوق للـ loading indicator
+      itemCount: messages.length + (isLoadingMore ? 1 : 0),
       itemBuilder: (context, index) {
-        final message = messages[index];
-        final isMe = message.senderId.id == _chatCubit.currentUserId;
+        // ✅ أول item هو الـ loading indicator لما بيحمل صفحة أقدم
+        if (isLoadingMore && index == 0) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
 
-        final isFirstInGroup = _isFirstInGroup(messages, index);
-        final isLastInGroup = _isLastInGroup(messages, index);
+        final messageIndex = isLoadingMore ? index - 1 : index;
+        final message = messages[messageIndex];
+
+        // ✅ حدّث الـ index map
+        _messageIndexMap[message.id] = messageIndex;
         _messageKeys.putIfAbsent(message.id, () => GlobalKey());
+
+        final isMe = message.senderId.id == _chatCubit.currentUserId;
+        final isFirstInGroup = _isFirstInGroup(messages, messageIndex);
+        final isLastInGroup = _isLastInGroup(messages, messageIndex);
 
         return SwipeableMessage(
           onSwipeReply: () => _chatCubit.setReplyMessage(message),
@@ -300,6 +334,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    _scrollController.removeListener(_onScroll);
     _chatCubit.close();
     _searchCubit.close();
     _controller.dispose();
@@ -345,7 +381,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     border: InputBorder.none,
                   ),
                   onChanged: (value) {
-                    _searchCubit.searchMessages(widget.chatId, value);
+                    if (_debounce?.isActive ?? false) _debounce!.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 400), () {
+                      _searchCubit.searchMessages(widget.chatId, value);
+                    });
                   },
                 )
               : Row(
@@ -379,9 +418,7 @@ class _ChatScreenState extends State<ChatScreen> {
             if (!_isSearching)
               IconButton(
                 icon: const Icon(Icons.search),
-                onPressed: () {
-                  setState(() => _isSearching = true);
-                },
+                onPressed: () => setState(() => _isSearching = true),
               ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert),
@@ -401,10 +438,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 }
               },
               itemBuilder: (context) => const [
-                PopupMenuItem(
-                  value: 'theme',
-                  child: Text('Chat theme'),
-                ),
+                PopupMenuItem(value: 'theme', child: Text('Chat theme')),
               ],
             ),
           ],
@@ -421,6 +455,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     ? chatState.messages
                     : <ChatMessage>[];
 
+                final isLoadingMore = chatState is PublicChatMessagesLoaded &&
+                    chatState.isLoadingMore;
+
                 return Column(
                   children: [
                     Expanded(
@@ -430,7 +467,8 @@ class _ChatScreenState extends State<ChatScreen> {
                               ? profileState.profile.activeTheme?.value
                               : null;
 
-                          return _buildMessageList(messages, myActiveTheme);
+                          return _buildMessageList(
+                              messages, myActiveTheme, isLoadingMore);
                         },
                       ),
                     ),
@@ -470,22 +508,23 @@ class _ChatScreenState extends State<ChatScreen> {
                             .withOpacity(0.95),
                         child: ListView.separated(
                           itemCount: searchState.results.length,
-                          separatorBuilder: (context, index) => const Divider(),
+                          separatorBuilder: (_, __) => const Divider(),
                           itemBuilder: (context, index) {
                             final msg = searchState.results[index];
+                            final sender = msg.senderId;
+                            final name = sender?.name ?? "Unknown";
+                            final imageUrl = sender?.userImage.secureUrl ?? "";
+                            final initial = name.isNotEmpty ? name[0] : "?";
+
                             return ListTile(
                               leading: CircleAvatar(
-                                backgroundImage: msg.senderId.userImage.secureUrl
-                                        .isNotEmpty
-                                    ? NetworkImage(
-                                        msg.senderId.userImage.secureUrl)
+                                backgroundImage: imageUrl.isNotEmpty
+                                    ? NetworkImage(imageUrl)
                                     : null,
-                                child: msg.senderId.userImage.secureUrl.isEmpty
-                                    ? Text(msg.senderId.name[0])
-                                    : null,
+                                child: imageUrl.isEmpty ? Text(initial) : null,
                               ),
                               title: Text(
-                                msg.senderId.name,
+                                name,
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold),
                               ),
@@ -499,11 +538,14 @@ class _ChatScreenState extends State<ChatScreen> {
                                 style: const TextStyle(
                                     fontSize: 12, color: Colors.grey),
                               ),
-                              onTap: () {
-                                setState(() {
-                                  _isSearching = false;
+                              // ✅ لما تضغط على نتيجة، حمّل لحد ما تلاقيها
+                              onTap: () async {
+                                setState(() => _isSearching = false);
+                                await _loadUntilMessageFound(msg.id);
+                                WidgetsBinding.instance
+                                    .addPostFrameCallback((_) {
+                                  _scrollToMessage(msg.id);
                                 });
-                                _scrollToMessage(msg.id);
                               },
                             );
                           },

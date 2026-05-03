@@ -126,7 +126,8 @@ class NotificationService {
       log("DATA: ${message.data}");
 
       // Don't show notification if the current user is the sender
-      final senderId = message.data['senderId'] ?? message.data['sender_id'] ?? '';
+      final senderId =
+          message.data['senderId'] ?? message.data['sender_id'] ?? '';
       final currentUserId = LocalStorage.getUserId() ?? '';
       if (senderId.toString().isNotEmpty &&
           currentUserId.isNotEmpty &&
