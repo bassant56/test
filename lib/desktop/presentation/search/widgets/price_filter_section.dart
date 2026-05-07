@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../../../../shared/core/theme/app_palette.dart';
 
 class PriceFilterSection extends StatefulWidget {

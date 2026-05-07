@@ -3,26 +3,26 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get/get.dart';
 import 'package:skill_swap/mobile/presentation/search/widgets/price_filter_section.dart';
 
-import '../../../../shared/bloc/mentor_filter_bloc/mentor_filter_bloc.dart';
-import '../../../../shared/bloc/mentor_filter_bloc/mentor_filter_event.dart';
+import '../../../../shared/bloc/track_cubit/track_cubit.dart';
+import '../../../../shared/bloc/user_filter_bloc/user_filter_bloc.dart';
+import '../../../../shared/bloc/user_filter_bloc/user_filter_event.dart';
 import '../../../../shared/core/theme/app_palette.dart';
+import '../../../../shared/data/models/track/track_model.dart';
 
 class MentorFilterSheet extends StatefulWidget {
   final double initialMinPrice;
   final double initialMaxPrice;
   final int? initialRate;
-  final String? initialStatus;
+  final String? initialRole;
   final String? initialTrack;
-  final String? initialSkill;
 
   const MentorFilterSheet({
     super.key,
     this.initialMinPrice = 20,
     this.initialMaxPrice = 60,
     this.initialRate,
-    this.initialStatus,
+    this.initialRole,
     this.initialTrack,
-    this.initialSkill,
   });
 
   @override
@@ -34,54 +34,40 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
   late double endPrice;
 
   int? selectedRate;
-  String? selectedStatus;
-  String? selectedTrack;
-  String? enteredSkill;
-
-  late TextEditingController skillController;
+  String? selectedRole;
+  TrackModel? selectedTrack;
 
   int activeFiltersCount = 0;
 
-  final List<String> statuses = ["Available"];
-  final List<String> tracks = ["Frontend", "Mobile", "AI", "Ui/Ux", "Backend"];
+  final List<String> roles = ["Mentor", "Normal"];
+
   final List<int> rates = [1, 2, 3, 4, 5];
 
   @override
   void initState() {
     super.initState();
+
     startPrice = widget.initialMinPrice;
     endPrice = widget.initialMaxPrice;
     selectedRate = widget.initialRate;
-    selectedStatus = widget.initialStatus;
-    selectedTrack = widget.initialTrack;
-    enteredSkill = widget.initialSkill;
+    selectedRole = widget.initialRole;
 
-    skillController = TextEditingController(text: enteredSkill ?? "");
+    context.read<TracksCubit>().fetchTracks();
 
     if (startPrice != 20 || endPrice != 60) activeFiltersCount++;
     if (selectedRate != null) activeFiltersCount++;
-    if (selectedStatus != null) activeFiltersCount++;
+    if (selectedRole != null) activeFiltersCount++;
     if (selectedTrack != null) activeFiltersCount++;
-    if (enteredSkill != null && enteredSkill!.isNotEmpty) activeFiltersCount++;
-  }
-
-  @override
-  void dispose() {
-    skillController.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final isDesktop = screenWidth > 900;
-
-    final buttonWidth = isDesktop ? screenWidth * 0.2 : screenWidth * 0.4;
 
     return FractionallySizedBox(
       heightFactor: 0.9,
       child: Container(
-        padding: EdgeInsets.all(screenWidth * 0.04), // responsive padding
+        padding: EdgeInsets.all(screenWidth * 0.04),
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
           borderRadius: const BorderRadius.only(
@@ -117,21 +103,21 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
 
               SizedBox(height: screenWidth * 0.04),
 
-              /// Status
-              Text("status".tr, style: Theme.of(context).textTheme.titleMedium),
+              /// Role
+              Text("role".tr, style: Theme.of(context).textTheme.titleMedium),
               SizedBox(height: screenWidth * 0.02),
               buildChoiceChips<String>(
                 context: context,
-                items: statuses,
-                selectedItem: selectedStatus,
+                items: roles,
+                selectedItem: selectedRole,
                 onSelected: (value) {
                   setState(() {
-                    if (selectedStatus == null && value != null) {
+                    if (selectedRole == null && value != null) {
                       activeFiltersCount++;
-                    } else if (selectedStatus != null && value == null) {
+                    } else if (selectedRole != null && value == null) {
                       activeFiltersCount--;
                     }
-                    selectedStatus = value;
+                    selectedRole = value;
                   });
                 },
               ),
@@ -141,56 +127,34 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
               /// Track
               Text("track".tr, style: Theme.of(context).textTheme.titleMedium),
               SizedBox(height: screenWidth * 0.02),
-              buildChoiceChips<String>(
-                context: context,
-                items: tracks,
-                selectedItem: selectedTrack,
-                onSelected: (value) {
-                  setState(() {
-                    if (selectedTrack == null && value != null) {
-                      activeFiltersCount++;
-                    } else if (selectedTrack != null && value == null) {
-                      activeFiltersCount--;
-                    }
-                    selectedTrack = value;
-                  });
+              BlocBuilder<TracksCubit, TracksState>(
+                builder: (context, state) {
+                  if (state is TracksLoading) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  if (state is TracksError) {
+                    return Center(child: Text(state.message));
+                  }
+
+                  if (state is TracksLoaded) {
+                    final tracks = state.tracks;
+
+                    return buildChoiceChips<TrackModel>(
+                      context: context,
+                      items: tracks,
+                      selectedItem: selectedTrack,
+                      onSelected: (value) {
+                        setState(() {
+                          selectedTrack = value;
+                        });
+                      },
+                      labelBuilder: (item) => item.name,
+                    );
+                  }
+
+                  return const SizedBox();
                 },
-              ),
-
-              SizedBox(height: screenWidth * 0.04),
-
-              /// Skill
-              Text("skill".tr, style: Theme.of(context).textTheme.titleMedium),
-              SizedBox(height: screenWidth * 0.02),
-              ConstrainedBox(
-                constraints: BoxConstraints(minHeight: 50),
-                child: TextField(
-                  controller: skillController,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: Theme.of(context).cardColor,
-                    hintText: "enter_skill_name".tr,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide:
-                          BorderSide(color: Theme.of(context).dividerColor),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      final trimmed = value.trim();
-                      if (enteredSkill == null && trimmed.isNotEmpty) {
-                        activeFiltersCount++;
-                      } else if (enteredSkill != null && trimmed.isEmpty) {
-                        activeFiltersCount--;
-                      }
-                      enteredSkill = trimmed.isEmpty ? null : trimmed;
-                    });
-                  },
-                ),
               ),
 
               SizedBox(height: screenWidth * 0.04),
@@ -218,21 +182,15 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
 
               SizedBox(height: screenWidth * 0.08),
 
-              /// Buttons
-              Wrap(
-                spacing: screenWidth * 0.03,
-                runSpacing: screenWidth * 0.03,
-                alignment: WrapAlignment.spaceBetween,
+              /// Buttons (side by side responsive)
+              Row(
                 children: [
-                  SizedBox(
-                    width: buttonWidth,
+                  Expanded(
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).cardColor,
-                        padding: EdgeInsets.symmetric(
-                            horizontal: screenWidth * 0.06,
-                            vertical: screenWidth * 0.03),
+                        padding: EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -241,27 +199,31 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
                           style: Theme.of(context).textTheme.titleMedium),
                     ),
                   ),
-                  SizedBox(
-                    width: buttonWidth,
+                  SizedBox(width: 8),
+                  Expanded(
                     child: ElevatedButton(
                       onPressed: () {
-                        context.read<MentorFilterBloc>().add(
+                        context.read<UserFilterBloc>().add(
                               ApplyFiltersEvent(
                                 minPrice: startPrice,
                                 maxPrice: endPrice,
                                 minRate: selectedRate?.toDouble(),
-                                status: selectedStatus,
-                                track: selectedTrack,
-                                skill: enteredSkill,
+                                role: selectedRole,
+                                track: selectedTrack?.name,
                               ),
                             );
-                        Navigator.pop(context, activeFiltersCount);
+
+                        int newCount = 0;
+                        if (startPrice != 20 || endPrice != 60) newCount++;
+                        if (selectedRate != null) newCount++;
+                        if (selectedRole != null) newCount++;
+                        if (selectedTrack != null) newCount++;
+
+                        Navigator.pop(context, newCount);
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppPalette.primary,
-                        padding: EdgeInsets.symmetric(
-                            horizontal: screenWidth * 0.06,
-                            vertical: screenWidth * 0.03),
+                        padding: EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -291,6 +253,7 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
     required Function(T?) onSelected,
     bool showIcon = false,
     IconData? icon,
+    String Function(T)? labelBuilder,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -305,6 +268,7 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
       runSpacing: 8,
       children: items.map((item) {
         final selected = selectedItem == item;
+        final label = labelBuilder?.call(item) ?? "$item";
 
         return ChoiceChip(
           label: showIcon
@@ -315,12 +279,12 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
                       Icon(icon,
                           size: 18,
                           color: selected ? textActive : textInactive),
-                    Text("  $item",
+                    Text("  $label",
                         style: TextStyle(
                             color: selected ? textActive : textInactive)),
                   ],
                 )
-              : Text("$item",
+              : Text(label,
                   style:
                       TextStyle(color: selected ? textActive : textInactive)),
           selected: selected,

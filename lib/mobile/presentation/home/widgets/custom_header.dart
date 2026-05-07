@@ -1,6 +1,9 @@
 import 'dart:io';
+
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+
 import '../../../../shared/core/theme/app_palette.dart';
 
 class CustomHeader extends StatelessWidget {
@@ -9,52 +12,53 @@ class CustomHeader extends StatelessWidget {
   final String? avatarPath;
   final VoidCallback? onIcon1;
   final VoidCallback? onIcon2;
+  final int unreadCount;
 
-  const CustomHeader({
-    super.key,
+  const CustomHeader({super.key,
     required this.name,
     required this.subtitle,
     this.avatarPath,
     this.onIcon1,
     this.onIcon2,
-  });
+    this.unreadCount = 0});
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
+    final screenWidth = MediaQuery
+        .of(context)
+        .size
+        .width;
+    final screenHeight = MediaQuery
+        .of(context)
+        .size
+        .height;
 
     return Container(
-      height: screenHeight * 0.2, // بدل 160
+      height: screenHeight * 0.2,
       width: double.infinity,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppPalette.primary,
       ),
       child: Padding(
-        padding: EdgeInsets.all(screenWidth * 0.04), // بدل 16
+        padding: EdgeInsets.all(screenWidth * 0.04),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+
+            /// Avatar
             CircleAvatar(
-              radius: screenWidth * 0.075, // بدل 30
-              backgroundColor: Theme.of(context).cardColor,
-              backgroundImage: (defaultTargetPlatform == TargetPlatform.windows)
-                  ? null
-                  : (avatarPath != null && avatarPath!.isNotEmpty
-                  ? FileImage(File(avatarPath!))
-                  : null),
-              child: (defaultTargetPlatform == TargetPlatform.windows ||
-                  avatarPath == null || avatarPath!.isEmpty )
-                  ?Icon(
-                Icons.person,
-                size: screenWidth * 0.075,
-                color: Theme.of(context).textTheme.bodyLarge!.color,
-              )
-                  : null,
+              radius: screenWidth * 0.075,
+              backgroundColor: Theme
+                  .of(context)
+                  .cardColor,
+              child: ClipOval(
+                child: _buildAvatar(context, screenWidth),
+              ),
             ),
 
-            SizedBox(width: screenWidth * 0.02), // بدل 8
+            SizedBox(width: screenWidth * 0.02),
 
+            /// Name + Subtitle
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -67,11 +71,11 @@ class CustomHeader extends StatelessWidget {
                       name,
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: screenWidth * 0.04, // بدل 16
+                        fontSize: screenWidth * 0.04,
                       ),
                     ),
                   ),
-                  SizedBox(height: screenHeight * 0.005), // بدل 4
+                  SizedBox(height: screenHeight * 0.005),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
@@ -79,7 +83,7 @@ class CustomHeader extends StatelessWidget {
                       subtitle,
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: screenWidth * 0.03, // بدل 12
+                        fontSize: screenWidth * 0.03,
                       ),
                     ),
                   ),
@@ -87,11 +91,29 @@ class CustomHeader extends StatelessWidget {
               ),
             ),
 
-            circleButton(
-              context: context,
-              icon: Icons.notifications_none,
-              onTap: onIcon2,
-              screenWidth: screenWidth,
+            Stack(
+              children: [
+                circleButton(
+                  context: context,
+                  icon: Icons.chat,
+                  onTap: onIcon2,
+                  screenWidth: screenWidth,
+                ),
+
+                if (unreadCount > 0)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      width: screenWidth * 0.025,
+                      height: screenWidth * 0.025,
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
@@ -99,6 +121,60 @@ class CustomHeader extends StatelessWidget {
     );
   }
 
+  /// -------- Avatar Builder --------
+  Widget _buildAvatar(BuildContext context, double screenWidth) {
+    final radius = screenWidth * 0.075;
+
+    if (avatarPath == null || avatarPath!.isEmpty) {
+      return _placeholderIcon(context, radius);
+    }
+
+    // Network Image
+    if (avatarPath!.startsWith("http")) {
+      return Image.network(
+        avatarPath!,
+        width: radius * 2,
+        height: radius * 2,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _placeholderIcon(context, radius),
+      );
+    }
+
+    // File Image (Not Windows)
+    if (defaultTargetPlatform != TargetPlatform.windows) {
+      return Image.file(
+        File(avatarPath!),
+        width: radius * 2,
+        height: radius * 2,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _placeholderIcon(context, radius),
+      );
+    }
+
+    return _placeholderIcon(context, radius);
+  }
+
+  /// -------- Placeholder --------
+  Widget _placeholderIcon(BuildContext context, double radius) {
+    return Container(
+      width: radius * 2,
+      height: radius * 2,
+      color: Theme
+          .of(context)
+          .cardColor,
+      child: Icon(
+        Icons.person,
+        size: radius,
+        color: Theme
+            .of(context)
+            .textTheme
+            .bodyLarge!
+            .color,
+      ),
+    );
+  }
+
+  /// -------- Circle Button --------
   Widget circleButton({
     required BuildContext context,
     required IconData icon,
@@ -106,18 +182,24 @@ class CustomHeader extends StatelessWidget {
     required double screenWidth,
   }) {
     return Material(
-      color: Theme.of(context).cardColor,
+      color: Theme
+          .of(context)
+          .cardColor,
       shape: const CircleBorder(),
       elevation: 3,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.all(screenWidth * 0.02), // بدل 8
+          padding: EdgeInsets.all(screenWidth * 0.02),
           child: Icon(
             icon,
-            size: screenWidth * 0.04, // بدل 16
-            color: Theme.of(context).textTheme.bodyLarge!.color,
+            size: screenWidth * 0.04,
+            color: Theme
+                .of(context)
+                .textTheme
+                .bodyLarge!
+                .color,
           ),
         ),
       ),

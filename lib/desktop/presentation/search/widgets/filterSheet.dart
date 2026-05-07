@@ -1,99 +1,98 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:get/get.dart';
-import 'package:skill_swap/desktop/presentation/search/widgets/price_filter_section.dart';
-import '../../../../shared/bloc/mentor_filter_bloc/mentor_filter_bloc.dart';
-import '../../../../shared/bloc/mentor_filter_bloc/mentor_filter_event.dart';
+import 'package:get/get_utils/src/extensions/internacionalization.dart';
+
+import '../../../../main.dart';
+import '../../../../mobile/presentation/search/widgets/price_filter_section.dart';
+import '../../../../shared/bloc/user_filter_bloc/user_filter_bloc.dart';
+import '../../../../shared/bloc/user_filter_bloc/user_filter_event.dart';
 import '../../../../shared/core/theme/app_palette.dart';
 
-class MentorFilterSheet extends StatefulWidget {
+class MentorFilterPanel extends StatefulWidget {
   final double initialMinPrice;
   final double initialMaxPrice;
   final int? initialRate;
-  final String? initialStatus;
+  final String? initialRole;
   final String? initialTrack;
-  final String? initialSkill;
 
-  const MentorFilterSheet({
+  const MentorFilterPanel({
     super.key,
     this.initialMinPrice = 20,
     this.initialMaxPrice = 60,
     this.initialRate,
-    this.initialStatus,
+    this.initialRole,
     this.initialTrack,
-    this.initialSkill,
   });
 
   @override
-  State<MentorFilterSheet> createState() => _MentorFilterSheetState();
+  State<MentorFilterPanel> createState() => _MentorFilterPanelState();
 }
 
-class _MentorFilterSheetState extends State<MentorFilterSheet> {
+class _MentorFilterPanelState extends State<MentorFilterPanel> {
   late double startPrice;
   late double endPrice;
 
   int? selectedRate;
-  String? selectedStatus;
+  String? selectedRole;
   String? selectedTrack;
-  String? enteredSkill;
-
-  late TextEditingController skillController;
 
   int activeFiltersCount = 0;
 
-  final List<String> statuses = ["Available"];
-  final List<String> tracks = ["Frontend", "Mobile", "AI", "Ui/Ux", "Backend"];
+  final List<String> roles = ["Mentor", "Normal"];
+
+  final Map<String, String> tracks = {
+    "Mobile Development": "Mobile",
+    "Frontend Development": "Frontend",
+    "Backend Development": "Backend",
+    "UI/UX Design": "UI/UX",
+    "Artificial Intelligence": "AI",
+    "Data Science": "Data",
+    "Game Development": "Game",
+    "CyberSecurity": "Security",
+    "Cloud Computing": "Cloud",
+  };
+
   final List<int> rates = [1, 2, 3, 4, 5];
 
   @override
   void initState() {
     super.initState();
+
     startPrice = widget.initialMinPrice;
     endPrice = widget.initialMaxPrice;
     selectedRate = widget.initialRate;
-    selectedStatus = widget.initialStatus;
+    selectedRole = widget.initialRole;
     selectedTrack = widget.initialTrack;
-    enteredSkill = widget.initialSkill;
-
-    skillController = TextEditingController(text: enteredSkill ?? "");
 
     if (startPrice != 20 || endPrice != 60) activeFiltersCount++;
     if (selectedRate != null) activeFiltersCount++;
-    if (selectedStatus != null) activeFiltersCount++;
+    if (selectedRole != null) activeFiltersCount++;
     if (selectedTrack != null) activeFiltersCount++;
-    if (enteredSkill != null && enteredSkill!.isNotEmpty) activeFiltersCount++;
-  }
-
-  @override
-  void dispose() {
-    skillController.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return FractionallySizedBox(
-      heightFactor: 0.9,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isDark ? AppPalette.darkSurface : AppPalette.lightSurface,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(32),
-            bottomLeft: Radius.circular(32),
-          ),
+    return Container(
+      width: 400,
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(
+          left: BorderSide(color: Colors.grey.shade300),
         ),
-        child: SafeArea(
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
           child: ListView(
             children: [
-              Text("filters".tr,
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              const Divider(),
-              const SizedBox(height: 8),
+              Text(
+                "Filters",
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
 
-              /// Price
+              const SizedBox(height: 20),
+
+              /// PRICE
               PriceFilterSection(
                 min: 0,
                 max: 100,
@@ -104,6 +103,7 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
                         (start != 20 || end != 60)) {
                       activeFiltersCount++;
                     }
+
                     startPrice = start;
                     endPrice = end;
                   });
@@ -112,21 +112,21 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
 
               const SizedBox(height: 16),
 
-              /// Status
-              Text("status".tr, style: Theme.of(context).textTheme.titleMedium),
+              Text("role".tr, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              buildChoiceChips<String>(
-                context: context,
-                items: statuses,
-                selectedItem: selectedStatus,
+
+              /// ROLE
+              buildChips<String>(
+                items: roles,
+                selectedItem: selectedRole,
                 onSelected: (value) {
                   setState(() {
-                    if (selectedStatus == null && value != null) {
+                    if (selectedRole == null && value != null) {
                       activeFiltersCount++;
-                    } else if (selectedStatus != null && value == null) {
+                    } else if (selectedRole != null && value == null) {
                       activeFiltersCount--;
                     }
-                    selectedStatus = value;
+                    selectedRole = value;
                   });
                 },
               ),
@@ -136,10 +136,11 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
               /// Track
               Text("track".tr, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              buildChoiceChips<String>(
-                context: context,
-                items: tracks,
+
+              buildChips<String>(
+                items: tracks.keys.toList(),
                 selectedItem: selectedTrack,
+                labelBuilder: (item) => tracks[item]!,
                 onSelected: (value) {
                   setState(() {
                     if (selectedTrack == null && value != null) {
@@ -154,49 +155,15 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
 
               const SizedBox(height: 16),
 
-              /// Skill
-              Text("skill".tr, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 50),
-                child: TextField(
-                  controller: skillController,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: Theme.of(context).cardColor,
-                    hintText: "enter_skill_name".tr,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide:
-                          BorderSide(color: Theme.of(context).dividerColor),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  onChanged: (value) {
-                    setState(() {
-                      final trimmed = value.trim();
-                      if (enteredSkill == null && trimmed.isNotEmpty) {
-                        activeFiltersCount++;
-                      } else if (enteredSkill != null && trimmed.isEmpty) {
-                        activeFiltersCount--;
-                      }
-                      enteredSkill = trimmed.isEmpty ? null : trimmed;
-                    });
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
               /// Rating
               Text("rating".tr, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              buildChoiceChips<int>(
-                context: context,
+
+              buildChips<int>(
                 items: rates,
                 selectedItem: selectedRate,
+                showIcon: true,
+                icon: Icons.star,
                 onSelected: (value) {
                   setState(() {
                     if (selectedRate == null && value != null) {
@@ -207,46 +174,68 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
                     selectedRate = value;
                   });
                 },
-                showIcon: true,
-                icon: Icons.star,
               ),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 30),
 
-              /// Buttons
-              SizedBox(
-                width: Get.width * 0.4,
-                child: ElevatedButton(
-                  onPressed: () {
-                    context.read<MentorFilterBloc>().add(
-                          ApplyFiltersEvent(
-                            minPrice: startPrice,
-                            maxPrice: endPrice,
-                            minRate: selectedRate?.toDouble(),
-                            status: selectedStatus,
-                            track: selectedTrack,
-                            skill: enteredSkill,
-                          ),
-                        );
-                    //Navigator.pop(context, activeFiltersCount);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppPalette.primary,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 30, vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              /// BUTTONS
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        desktopKey.currentState?.goBack();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).cardColor,
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text("cancel".tr,
+                          style: Theme.of(context).textTheme.titleMedium),
                     ),
                   ),
-                  child: Text(
-                    "apply".tr,
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        context.read<UserFilterBloc>().add(
+                              ApplyFiltersEvent(
+                                minPrice: startPrice,
+                                maxPrice: endPrice,
+                                minRate: selectedRate?.toDouble(),
+                                role: selectedRole,
+                                track: selectedTrack,
+                              ),
+                            );
+
+                        int newCount = 0;
+                        if (startPrice != 20 || endPrice != 60) newCount++;
+                        if (selectedRate != null) newCount++;
+                        if (selectedRole != null) newCount++;
+                        if (selectedTrack != null) newCount++;
+                        desktopKey.currentState?.goBack();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppPalette.primary,
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        "apply".tr,
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                ],
+              )
             ],
           ),
         ),
@@ -254,49 +243,37 @@ class _MentorFilterSheetState extends State<MentorFilterSheet> {
     );
   }
 
-  Widget buildChoiceChips<T>({
-    required BuildContext context,
+  Widget buildChips<T>({
     required List<T> items,
     required T? selectedItem,
     required Function(T?) onSelected,
     bool showIcon = false,
     IconData? icon,
+    String Function(T)? labelBuilder,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final activeColor = AppPalette.primary;
-    final inactiveColor = Theme.of(context).cardColor;
-    final textActive = Colors.white;
-    final textInactive =
-        isDark ? AppPalette.darkTextPrimary : AppPalette.lightTextPrimary;
-
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: items.map((item) {
         final selected = selectedItem == item;
+        final label = labelBuilder?.call(item) ?? "$item";
 
         return ChoiceChip(
-          label: showIcon
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null)
-                      Icon(icon,
-                          size: 18,
-                          color: selected ? textActive : textInactive),
-                    Text("  $item",
-                        style: TextStyle(
-                            color: selected ? textActive : textInactive)),
-                  ],
-                )
-              : Text("$item",
-                  style:
-                      TextStyle(color: selected ? textActive : textInactive)),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showIcon && icon != null)
+                Icon(
+                  icon,
+                  size: 16,
+                  color: selected ? Colors.white : Colors.black,
+                ),
+              if (showIcon) const SizedBox(width: 4),
+              Text(label),
+            ],
+          ),
           selected: selected,
-          backgroundColor: inactiveColor,
-          selectedColor: activeColor,
-          checkmarkColor: textActive,
+          selectedColor: AppPalette.primary,
           onSelected: (_) => onSelected(selected ? null : item),
         );
       }).toList(),

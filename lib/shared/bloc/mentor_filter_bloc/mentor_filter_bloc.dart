@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../mobile/presentation/search/models/mentor_model.dart';
 import 'mentor_filter_event.dart';
 import 'mentor_filter_state.dart';
@@ -23,8 +24,8 @@ class MentorFilterBloc extends Bloc<MentorFilterEvent, MentorFilterState> {
       }
 
       // Status
-      if (event.status != null) {
-        data = data.where((m) => m.status == event.status).toList();
+      if (event.role != null) {
+        data = data.where((m) => m.status == event.role).toList();
       }
 
       // Track
@@ -45,29 +46,14 @@ class MentorFilterBloc extends Bloc<MentorFilterEvent, MentorFilterState> {
         minPrice: event.minPrice,
         maxPrice: event.maxPrice,
         selectedRate: event.minRate?.toInt(),
-        selectedStatus: event.status,
+        selectedRole: event.role,
         selectedTrack: event.track,
         enteredSkill: event.skill,
       ));
     });
 
     on<SearchMentorEvent>((event, emit) {
-      final query = event.query.trim().toLowerCase();
-      if (query.isEmpty) {
-        emit(state.copyWith(filteredList: allMentors));
-        return;
-      }
-
-      final result = allMentors.where((m) {
-        final name = m.name.toLowerCase();
-        final track = m.track.toLowerCase();
-        final skills = m.skills.map((s) => s.toLowerCase()).toList();
-        return name.contains(query) ||
-            track.contains(query) ||
-            skills.contains(query);
-      }).toList();
-
-      emit(state.copyWith(filteredList: result));
+      emit(state.copyWith(filteredList: []));
     });
 
     on<ResetFiltersEvent>((event, emit) {
@@ -76,7 +62,7 @@ class MentorFilterBloc extends Bloc<MentorFilterEvent, MentorFilterState> {
         minPrice: 20,
         maxPrice: 60,
         selectedRate: null,
-        selectedStatus: null,
+        selectedRole: null,
         selectedTrack: null,
         enteredSkill: null,
       ));

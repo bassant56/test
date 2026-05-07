@@ -1,70 +1,80 @@
 import 'package:hive/hive.dart';
 
-import '../data/models/user/user_model.dart';
-
 class LocalStorage {
   static const _box = 'appBox';
   static const _tokenKey = 'token';
   static const _refreshTokenKey = 'refreshToken';
   static const _onboardingKey = 'onboarding';
+  static const _userIdKey = 'userId';
+  static const _shownDialogsKey = 'shown_join_dialogs';
+
+  static Box get _boxInstance => Hive.box(_box);
+
+  // ================= TOKEN =================
 
   static Future<void> saveToken(String token) async {
-    final box = await Hive.openBox(_box);
-    await box.put(_tokenKey, token);
+    await _boxInstance.put(_tokenKey, token);
   }
 
-  static Future<String?> getToken() async {
-    final box = await Hive.openBox(_box);
-    return box.get(_tokenKey);
+  static String? getToken() {
+    return _boxInstance.get(_tokenKey);
   }
 
   static Future<void> clearToken() async {
-    final box = await Hive.openBox(_box);
-    await box.delete(_tokenKey);
+    await _boxInstance.delete(_tokenKey);
   }
+
+  // ================= REFRESH TOKEN =================
 
   static Future<void> saveRefreshToken(String token) async {
-    final box = await Hive.openBox(_box);
-    await box.put(_refreshTokenKey, token);
+    await _boxInstance.put(_refreshTokenKey, token);
   }
 
-  static Future<String?> getRefreshToken() async {
-    final box = await Hive.openBox(_box);
-    return box.get(_refreshTokenKey);
+  static String? getRefreshToken() {
+    return _boxInstance.get(_refreshTokenKey);
   }
 
   static Future<void> clearAllTokens() async {
-    final box = await Hive.openBox(_box);
-    await box.delete(_tokenKey);
-    await box.delete(_refreshTokenKey);
+    await _boxInstance.delete(_tokenKey);
+    await _boxInstance.delete(_refreshTokenKey);
   }
 
-  static Future<bool> isLoggedIn() async {
-    final box = await Hive.openBox(_box);
-    return box.get(_tokenKey) != null;
+  static bool isLoggedIn() {
+    return _boxInstance.get(_tokenKey) != null;
   }
+
+  // ================= ONBOARDING =================
 
   static Future<void> setOnboardingSeen() async {
-    final box = await Hive.openBox(_box);
-    await box.put(_onboardingKey, true);
+    await _boxInstance.put(_onboardingKey, true);
   }
 
-  static Future<bool> isOnboardingSeen() async {
-    final box = await Hive.openBox(_box);
-    return box.get(_onboardingKey) ?? false;
+  static bool isOnboardingSeen() {
+    return _boxInstance.get(_onboardingKey) ?? false;
   }
 
-  static const _userKey = "user";
+  // ================= USER =================
 
-  static Future<void> saveUser(UserModel user) async {
-    final box = await Hive.openBox(_box);
-    await box.put(_userKey, user.toJson());
+  static Future<void> saveUserId(String userId) async {
+    await _boxInstance.put(_userIdKey, userId);
   }
 
-  static Future<UserModel?> getUser() async {
-    final box = await Hive.openBox(_box);
-    final data = box.get(_userKey);
-    if (data == null) return null;
-    return UserModel.fromJson(Map<String, dynamic>.from(data));
+  static String? getUserId() {
+    return _boxInstance.get(_userIdKey);
+  }
+
+  static Future<void> clearUserId() async {
+    await _boxInstance.delete(_userIdKey);
+  }
+
+  // ================= DIALOGS =================
+
+  static List<String> getShownDialogs() {
+    final data = _boxInstance.get(_shownDialogsKey);
+    return data == null ? [] : List<String>.from(data);
+  }
+
+  static Future<void> saveShownDialogs(List<String> list) async {
+    await _boxInstance.put(_shownDialogsKey, list);
   }
 }
