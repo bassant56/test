@@ -13,6 +13,7 @@ import '../../../mobile/presentation/search/screens/search_screen.dart';
 import '../../../mobile/presentation/sessions/screens/sessions_screen.dart';
 import '../../bloc/get_bookings_cubit/get_bookings_cubit.dart';
 import '../../bloc/private_chats_bloc/private_chats_bloc.dart';
+import '../../bloc/private_chats_bloc/private_chats_event.dart';
 import '../../bloc/public_chat/public_chat_bloc.dart';
 import '../../bloc/public_chat/public_chat_event.dart';
 import '../../bloc/report_bloc/report_bloc.dart';
@@ -108,7 +109,7 @@ class _ScreenManagerState extends State<ScreenManager> {
         create: (_) => sl<UsersCubit>(),
       ),
       BlocProvider<GetBookingsCubit>(create: (_) => sl<GetBookingsCubit>()),
-      BlocProvider<PrivateChatsBloc>(create: (_) => sl<PrivateChatsBloc>())
+      BlocProvider<PrivateChatsBloc>(create: (_) => sl<PrivateChatsBloc>()..add(GetPrivateChatsEvent()))
     ], child: HomeScreen()),
     MultiBlocProvider(providers: [
       BlocProvider(create: (_) => sl<TracksBloc>()..add(LoadTracksEvent())),
